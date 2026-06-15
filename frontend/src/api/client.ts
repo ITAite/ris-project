@@ -41,9 +41,9 @@ export const authApi = {
 
 export const patientsApi = {
   list: (params?: { search?: string; page?: number; limit?: number }) =>
-    apiClient.get('/patients', { params }),
+    apiClient.get('/patients/', { params }),
   get: (id: string) => apiClient.get(`/patients/${id}`),
-  create: (data: unknown) => apiClient.post('/patients', data),
+  create: (data: unknown) => apiClient.post('/patients/', data),
   update: (id: string, data: unknown) => apiClient.put(`/patients/${id}`, data),
   history: (id: string, params?: { date_from?: string; date_to?: string }) =>
     apiClient.get(`/patients/${id}/history`, { params }),
@@ -51,17 +51,17 @@ export const patientsApi = {
 
 export const ordersApi = {
   list: (params?: { status?: string; patient_id?: string; page?: number; limit?: number }) =>
-    apiClient.get('/orders', { params }),
+    apiClient.get('/orders/', { params }),
   get: (id: string) => apiClient.get(`/orders/${id}`),
-  create: (data: unknown) => apiClient.post('/orders', data),
+  create: (data: unknown) => apiClient.post('/orders/', data),
   updateStatus: (id: string, data: unknown) => apiClient.put(`/orders/${id}/status`, data),
   getStudy: (id: string) => apiClient.get(`/orders/${id}/study`),
 };
 
 export const reportsApi = {
   list: (params?: { order_id?: string; status?: string }) =>
-    apiClient.get('/reports', { params }),
-  create: (data: unknown) => apiClient.post('/reports', data),
+    apiClient.get('/reports/', { params }),
+  create: (data: unknown) => apiClient.post('/reports/', data),
   update: (id: string, data: unknown) => apiClient.put(`/reports/${id}`, data),
   sign: (id: string) => apiClient.post(`/reports/${id}/sign`, {}),
   issue: (id: string) => apiClient.post(`/reports/${id}/issue`, {}),
@@ -105,7 +105,7 @@ export const scheduleApi = {
 
 export const worklistApi = {
   list: (params?: { device_id?: string; status?: string; priority?: string }) =>
-    apiClient.get('/worklist', { params }),
+    apiClient.get('/worklist/', { params }),
   markArrived: (orderId: string) => apiClient.post(`/worklist/${orderId}/arrived`),
   markInProgress: (orderId: string) => apiClient.post(`/worklist/${orderId}/in-progress`),
   qc: (orderId: string, params: { status: string; comment?: string }) =>
