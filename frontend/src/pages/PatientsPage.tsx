@@ -11,6 +11,7 @@ import dayjs from 'dayjs';
 import { useTranslation } from 'react-i18next';
 import { useNavigate } from 'react-router-dom';
 import { patientsApi } from '../api/client';
+import { handleApiError } from '../api/errorHandler';
 
 const { Title, Text } = Typography;
 
@@ -69,21 +70,7 @@ export const PatientsPage: React.FC = () => {
       form.resetFields();
       fetchPatients();
     } catch (error: any) {
-      console.error('Patient create error:', error.response?.data || error);
-      const data = error.response?.data;
-      if (error.response?.status === 422) {
-        if (Array.isArray(data?.detail)) {
-          const fieldErrors = data.detail.map((e: any) => ({
-            name: Array.isArray(e.loc) ? e.loc[e.loc.length - 1] : 'iin',
-            errors: [e.msg],
-          }));
-          form.setFields(fieldErrors);
-        } else {
-          message.warning(data?.detail || t('common.error'));
-        }
-      } else {
-        message.error(data?.detail || t('common.error'));
-      }
+      handleApiError(error, form);
     }
   };
 
@@ -98,21 +85,7 @@ export const PatientsPage: React.FC = () => {
       editForm.resetFields();
       fetchPatients();
     } catch (error: any) {
-      console.error('Patient update error:', error.response?.data || error);
-      const data = error.response?.data;
-      if (error.response?.status === 422) {
-        if (Array.isArray(data?.detail)) {
-          const fieldErrors = data.detail.map((e: any) => ({
-            name: Array.isArray(e.loc) ? e.loc[e.loc.length - 1] : 'iin',
-            errors: [e.msg],
-          }));
-          editForm.setFields(fieldErrors);
-        } else {
-          message.warning(data?.detail || t('common.error'));
-        }
-      } else {
-        message.error(data?.detail || t('common.error'));
-      }
+      handleApiError(error, editForm);
     }
   };
 
