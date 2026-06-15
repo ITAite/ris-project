@@ -235,6 +235,68 @@
 
 ---
 
+### 17. RBAC — REFERRER: создание направлений и фильтрация данных (M7 — F7.2)
+
+**Файлы:** `backend/app/api/orders.py`, `backend/app/api/reports.py`, `frontend/src/pages/OrdersPage.tsx`
+
+**Что сделать:**
+- `POST /api/orders/`: добавить `REFERRER` в список разрешённых ролей
+- `GET /api/reports/`: добавить фильтрацию `referring_physician_id == current_user.id` для REFERRER
+- `GET /api/orders/`: фильтрация уже есть (line 61), проверить корректность
+
+**Затрагивает:** backend + frontend
+
+---
+
+### 18. RBAC — отметка явки доступна регистратору (M4 — F4.2, TЗ §7)
+
+**Файлы:** `backend/app/api/worklist.py`
+
+**Что сделать:**
+- `POST /api/worklist/{order_id}/arrived`: заменить `technologist_only` на `require_roles([TECHNOLOGIST, REGISTRAR, ADMIN])`
+- По ТЗ переход `SCHEDULED → ARRIVED` инициирует «Регистратор / Лаборант»
+
+**Затрагивает:** только backend
+
+---
+
+### 19. RBAC — отмена заказа доступна заведующему (M2, TЗ §7)
+
+**Файлы:** `backend/app/api/orders.py`
+
+**Что сделать:**
+- `PUT /api/orders/{id}/status`: заменить `registrar_only` на `require_roles([REGISTRAR, HEAD, ADMIN])`
+- По ТЗ: «CANCELLED — Регистратор / Заведующий»
+
+**Затрагивает:** только backend
+
+---
+
+### 20. Переназначение описаний между радиологами (M5, TЗ §4)
+
+**Файлы:** новый `backend/app/api/assignments.py`, `frontend/src/pages/WorklistPage.tsx`
+
+**Что сделать:**
+- API: `POST /api/worklist/{order_id}/assign {radiologist_id}` — HEAD может переназначить заказ в статусе TO_REPORT/REPORTING другому радиологу
+- При переназначении: сбросить `radiologist_id`, вернуть в TO_REPORT
+- UI: кнопка «Переназначить» в worklist для HEAD с выбором радиолога
+
+**Затрагивает:** backend + frontend
+
+---
+
+### 21. Sidebar REFERRER — добавить пациентов и отчёты (M7 — F7.2)
+
+**Файлы:** `frontend/src/components/layout/AppLayout.tsx`
+
+**Что сделать:**
+- В `ROLE_MENU_MAP.REFERRER` добавить `'/patients'` и `'/reports'`
+- На REFERRER должны быть доступны только их пациенты и отчёты (бэкенд фильтрует — задача 17)
+
+**Затрагивает:** только frontend
+
+---
+
 ## Сводная таблица
 
 | # | Задача | Файлы | Бэкенд | Фронтенд | Сложность |
@@ -255,12 +317,17 @@
 | 14 | Skeleton + Empty states | Все страницы | — | ✓ | Средняя |
 | 15 | Тёмная тема ConfigProvider | `ThemeProvider.tsx` | — | ✓ | Низкая |
 | 16 | SignatureProvider | `signature.py` | ✓ | — | Средняя |
+| 17 | RBAC: REFERRER создаёт/фильтрует | `orders.py`, `reports.py` | ✓ | — | Низкая |
+| 18 | RBAC: явка для регистратора | `worklist.py` | ✓ | — | Низкая |
+| 19 | RBAC: отмена для заведующего | `orders.py` | ✓ | — | Низкая |
+| 20 | Переназначение описаний | `assignments.py`, `WorklistPage.tsx` | ✓ | ✓ | Средняя |
+| 21 | Sidebar REFERRER | `AppLayout.tsx` | — | ✓ | Низкая |
 
 ---
 
 ## Приоритет
 
-**P0 (критично для пилота):** 5, 7, 11, 4  
-**P1 (важно):** 1, 2, 3, 6, 10, 16  
+**P0 (критично для пилота):** 5, 7, 11, 4, 17, 18, 19, 21  
+**P1 (важно):** 1, 2, 3, 6, 10, 16, 20  
 **P2 (качество):** 8, 9, 14, 15  
 **P3 (документация/тесты):** 12, 13
