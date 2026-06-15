@@ -5,7 +5,7 @@ from fastapi.responses import Response
 from sqlalchemy import select, func
 from sqlalchemy.ext.asyncio import AsyncSession
 from app.core.database import get_db
-from app.auth.rbac import require_roles, Role, registrar_only, any_authenticated
+from app.auth.rbac import require_roles, Role, any_authenticated
 from app.schemas.auth import UserMe
 from app.schemas.order import OrderCreate, OrderResponse, OrderStatusUpdate
 from app.models.order import Order
@@ -90,7 +90,7 @@ async def get_order(
 async def create_order(
     data: OrderCreate,
     db: AsyncSession = Depends(get_db),
-    current_user: UserMe = Depends(registrar_only),
+    current_user: UserMe = Depends(require_roles([Role.REGISTRAR.value, Role.REFERRER.value, Role.HEAD.value, Role.ADMIN.value])),
 ):
     an = await generate_accession_number(db)
 

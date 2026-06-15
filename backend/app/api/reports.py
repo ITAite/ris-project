@@ -34,6 +34,9 @@ async def list_reports(
     if status:
         query = query.where(Report.status == status)
 
+    if current_user.role == "REFERRER":
+        query = query.join(Report.order).where(Order.referring_physician_id == current_user.id)
+
     result = await db.execute(query)
     reports = result.scalars().all()
 
