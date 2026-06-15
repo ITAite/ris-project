@@ -21,7 +21,7 @@ from app.services.ws_manager import ws_manager
 router = APIRouter(prefix="/reports", tags=["Reports"])
 
 
-@router.get("/", response_model=list[ReportResponse])
+@router.get("", response_model=list[ReportResponse])
 async def list_reports(
     order_id: UUID = None,
     status: str = None,
@@ -66,7 +66,7 @@ async def list_reports(
     return response
 
 
-@router.post("/", response_model=ReportResponse)
+@router.post("", response_model=ReportResponse)
 async def create_report(
     data: ReportCreate,
     db: AsyncSession = Depends(get_db),

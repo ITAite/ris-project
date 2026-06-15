@@ -47,7 +47,7 @@ def _order_to_response(order: Order) -> OrderResponse:
     )
 
 
-@router.get("/", response_model=list[OrderResponse])
+@router.get("", response_model=list[OrderResponse])
 async def list_orders(
     status: str = Query(None),
     patient_id: UUID = Query(None),
@@ -86,7 +86,7 @@ async def get_order(
     return _order_to_response(order)
 
 
-@router.post("/", response_model=OrderResponse)
+@router.post("", response_model=OrderResponse)
 async def create_order(
     data: OrderCreate,
     db: AsyncSession = Depends(get_db),
