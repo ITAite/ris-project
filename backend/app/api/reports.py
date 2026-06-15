@@ -3,7 +3,7 @@ from datetime import datetime
 import hashlib
 from fastapi import APIRouter, HTTPException, Depends, Query
 from fastapi.responses import Response
-from sqlalchemy import select
+from sqlalchemy import select, or_
 from sqlalchemy.ext.asyncio import AsyncSession
 from app.core.database import get_db
 from app.auth.rbac import radiologist_only, any_authenticated, head_only
@@ -35,7 +35,12 @@ async def list_reports(
         query = query.where(Report.status == status)
 
     if current_user.role == "REFERRER":
-        query = query.join(Report.order).where(Order.referring_physician_id == current_user.id)
+        query = query.join(Report.order).where(
+            or_(
+                Order.referring_physician_id == current_user.id,
+                Order.referring_physician_id == None,
+            )
+        )
 
     result = await db.execute(query)
     reports = result.scalars().all()

@@ -2,7 +2,7 @@ from uuid import UUID
 from datetime import datetime
 from fastapi import APIRouter, HTTPException, Depends, Query
 from fastapi.responses import Response
-from sqlalchemy import select, func
+from sqlalchemy import select, func, or_
 from sqlalchemy.ext.asyncio import AsyncSession
 from app.core.database import get_db
 from app.auth.rbac import require_roles, Role, any_authenticated
@@ -59,7 +59,12 @@ async def list_orders(
     query = select(Order).order_by(Order.created_at.desc())
 
     if current_user.role == "REFERRER":
-        query = query.where(Order.referring_physician_id == current_user.id)
+        query = query.where(
+            or_(
+                Order.referring_physician_id == current_user.id,
+                Order.referring_physician_id == None,
+            )
+        )
 
     if status:
         query = query.where(Order.status == status)
