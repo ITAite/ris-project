@@ -37,9 +37,6 @@ apiClient.interceptors.response.use(
         message.error(detail || 'Запрашиваемый ресурс не найден.');
       } else if (status === 409) {
         message.warning(detail || 'Конфликт данных. Запись уже существует.');
-      } else if (status === 422) {
-        const errors = Array.isArray(detail) ? detail.map((e: any) => e.msg).join('; ') : detail;
-        message.warning(errors || 'Ошибка заполнения. Проверьте обязательные поля.');
       } else if (status >= 500) {
         message.error(detail || 'Ошибка сервера. Попробуйте позже или обратитесь к администратору.');
       } else {

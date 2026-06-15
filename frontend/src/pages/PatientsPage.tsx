@@ -69,8 +69,20 @@ export const PatientsPage: React.FC = () => {
       form.resetFields();
       fetchPatients();
     } catch (error: any) {
-      if (!error.response || error.response.status !== 422) {
-        message.error(error.response?.data?.detail || t('common.error'));
+      console.error('Patient create error:', error.response?.data || error);
+      const data = error.response?.data;
+      if (error.response?.status === 422) {
+        if (Array.isArray(data?.detail)) {
+          const fieldErrors = data.detail.map((e: any) => ({
+            name: Array.isArray(e.loc) ? e.loc[e.loc.length - 1] : 'iin',
+            errors: [e.msg],
+          }));
+          form.setFields(fieldErrors);
+        } else {
+          message.warning(data?.detail || t('common.error'));
+        }
+      } else {
+        message.error(data?.detail || t('common.error'));
       }
     }
   };
@@ -86,8 +98,20 @@ export const PatientsPage: React.FC = () => {
       editForm.resetFields();
       fetchPatients();
     } catch (error: any) {
-      if (!error.response || error.response.status !== 422) {
-        message.error(error.response?.data?.detail || t('common.error'));
+      console.error('Patient update error:', error.response?.data || error);
+      const data = error.response?.data;
+      if (error.response?.status === 422) {
+        if (Array.isArray(data?.detail)) {
+          const fieldErrors = data.detail.map((e: any) => ({
+            name: Array.isArray(e.loc) ? e.loc[e.loc.length - 1] : 'iin',
+            errors: [e.msg],
+          }));
+          editForm.setFields(fieldErrors);
+        } else {
+          message.warning(data?.detail || t('common.error'));
+        }
+      } else {
+        message.error(data?.detail || t('common.error'));
       }
     }
   };
