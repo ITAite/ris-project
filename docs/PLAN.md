@@ -235,7 +235,7 @@
 
 ---
 
-### 17. RBAC — REFERRER: создание направлений и фильтрация данных (M7 — F7.2) (ВЗЯТО В РАБОТУ)
+### 17. RBAC — REFERRER: создание направлений и фильтрация данных (M7 — F7.2) (РЕШЕНО)
 
 **Файлы:** `backend/app/api/orders.py`, `backend/app/api/reports.py`, `frontend/src/pages/OrdersPage.tsx`
 
