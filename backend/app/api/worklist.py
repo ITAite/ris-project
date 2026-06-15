@@ -22,7 +22,7 @@ class ResolveRequest(BaseModel):
     order_id: UUID
 
 
-@router.get("/", response_model=list[OrderResponse])
+@router.get("", response_model=list[OrderResponse])
 async def get_worklist(
     device_id: UUID = Query(None),
     status: str = Query(None),

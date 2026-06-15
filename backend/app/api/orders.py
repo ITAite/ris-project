@@ -2,10 +2,10 @@ from uuid import UUID
 from datetime import datetime
 from fastapi import APIRouter, HTTPException, Depends, Query
 from fastapi.responses import Response
-from sqlalchemy import select, func
+from sqlalchemy import select, func, or_
 from sqlalchemy.ext.asyncio import AsyncSession
 from app.core.database import get_db
-from app.auth.rbac import require_roles, Role, registrar_only, any_authenticated
+from app.auth.rbac import require_roles, Role, any_authenticated
 from app.schemas.auth import UserMe
 from app.schemas.order import OrderCreate, OrderResponse, OrderStatusUpdate
 from app.models.order import Order
@@ -47,7 +47,7 @@ def _order_to_response(order: Order) -> OrderResponse:
     )
 
 
-@router.get("/", response_model=list[OrderResponse])
+@router.get("", response_model=list[OrderResponse])
 async def list_orders(
     status: str = Query(None),
     patient_id: UUID = Query(None),
@@ -59,7 +59,12 @@ async def list_orders(
     query = select(Order).order_by(Order.created_at.desc())
 
     if current_user.role == "REFERRER":
-        query = query.where(Order.referring_physician_id == current_user.id)
+        query = query.where(
+            or_(
+                Order.referring_physician_id == current_user.id,
+                Order.referring_physician_id == None,
+            )
+        )
 
     if status:
         query = query.where(Order.status == status)
@@ -86,11 +91,11 @@ async def get_order(
     return _order_to_response(order)
 
 
-@router.post("/", response_model=OrderResponse)
+@router.post("", response_model=OrderResponse)
 async def create_order(
     data: OrderCreate,
     db: AsyncSession = Depends(get_db),
-    current_user: UserMe = Depends(registrar_only),
+    current_user: UserMe = Depends(require_roles([Role.REGISTRAR.value, Role.REFERRER.value, Role.HEAD.value, Role.ADMIN.value])),
 ):
     an = await generate_accession_number(db)
 

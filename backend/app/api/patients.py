@@ -33,7 +33,7 @@ def validate_iin(iin: str) -> bool:
     return remainder == int(iin[11])
 
 
-@router.get("/", response_model=list[PatientSearchResult])
+@router.get("", response_model=list[PatientSearchResult])
 async def list_patients(
     search: str = Query(None, min_length=1),
     page: int = Query(1, ge=1),
@@ -154,7 +154,7 @@ async def get_patient_history(
     }
 
 
-@router.post("/", response_model=PatientResponse)
+@router.post("", response_model=PatientResponse)
 async def create_patient(
     data: PatientCreate,
     db: AsyncSession = Depends(get_db),

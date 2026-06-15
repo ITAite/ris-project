@@ -3,7 +3,7 @@ from datetime import datetime
 import hashlib
 from fastapi import APIRouter, HTTPException, Depends, Query
 from fastapi.responses import Response
-from sqlalchemy import select
+from sqlalchemy import select, or_
 from sqlalchemy.ext.asyncio import AsyncSession
 from app.core.database import get_db
 from app.auth.rbac import radiologist_only, any_authenticated, head_only
@@ -21,7 +21,7 @@ from app.services.ws_manager import ws_manager
 router = APIRouter(prefix="/reports", tags=["Reports"])
 
 
-@router.get("/", response_model=list[ReportResponse])
+@router.get("", response_model=list[ReportResponse])
 async def list_reports(
     order_id: UUID = None,
     status: str = None,
@@ -33,6 +33,14 @@ async def list_reports(
         query = query.where(Report.order_id == order_id)
     if status:
         query = query.where(Report.status == status)
+
+    if current_user.role == "REFERRER":
+        query = query.join(Report.order).where(
+            or_(
+                Order.referring_physician_id == current_user.id,
+                Order.referring_physician_id == None,
+            )
+        )
 
     result = await db.execute(query)
     reports = result.scalars().all()
@@ -63,7 +71,7 @@ async def list_reports(
     return response
 
 
-@router.post("/", response_model=ReportResponse)
+@router.post("", response_model=ReportResponse)
 async def create_report(
     data: ReportCreate,
     db: AsyncSession = Depends(get_db),
