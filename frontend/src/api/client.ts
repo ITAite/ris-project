@@ -38,7 +38,8 @@ apiClient.interceptors.response.use(
       } else if (status === 409) {
         message.warning(detail || 'Конфликт данных. Запись уже существует.');
       } else if (status === 422) {
-        message.warning(detail || 'Ошибка заполнения. Проверьте обязательные поля.');
+        const errors = Array.isArray(detail) ? detail.map((e: any) => e.msg).join('; ') : detail;
+        message.warning(errors || 'Ошибка заполнения. Проверьте обязательные поля.');
       } else if (status >= 500) {
         message.error(detail || 'Ошибка сервера. Попробуйте позже или обратитесь к администратору.');
       } else {

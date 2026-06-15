@@ -69,7 +69,9 @@ export const PatientsPage: React.FC = () => {
       form.resetFields();
       fetchPatients();
     } catch (error: any) {
-      message.error(error.response?.data?.detail || t('common.error'));
+      if (!error.response || error.response.status !== 422) {
+        message.error(error.response?.data?.detail || t('common.error'));
+      }
     }
   };
 
@@ -84,7 +86,9 @@ export const PatientsPage: React.FC = () => {
       editForm.resetFields();
       fetchPatients();
     } catch (error: any) {
-      message.error(error.response?.data?.detail || t('common.error'));
+      if (!error.response || error.response.status !== 422) {
+        message.error(error.response?.data?.detail || t('common.error'));
+      }
     }
   };
 
