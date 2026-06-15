@@ -1,6 +1,6 @@
 import axios from 'axios';
-import { message } from 'antd';
 import { useAuthStore } from '../stores/authStore';
+import { handleApiError } from './errorHandler';
 
 const API_BASE_URL = import.meta.env.VITE_API_URL || 'http://localhost:8000';
 
@@ -21,34 +21,12 @@ apiClient.interceptors.request.use(
 apiClient.interceptors.response.use(
   (response) => response,
   (error) => {
-    if (error.response) {
-      const status = error.response.status;
-      const detail = error.response.data?.detail;
-
-      if (status === 401) {
-        useAuthStore.getState().logout();
-        window.location.href = '/login';
-        return Promise.reject(error);
-      }
-
-      if (status === 403) {
-        message.error(detail || 'У вас нет прав для выполнения этого действия.');
-      } else if (status === 404) {
-        message.error(detail || 'Запрашиваемый ресурс не найден.');
-      } else if (status === 409) {
-        message.warning(detail || 'Конфликт данных. Запись уже существует.');
-      } else if (status === 422) {
-        message.warning(detail || 'Ошибка заполнения. Проверьте обязательные поля.');
-      } else if (status >= 500) {
-        message.error(detail || 'Ошибка сервера. Попробуйте позже или обратитесь к администратору.');
-      } else {
-        message.error(detail || 'Произошла ошибка. Попробуйте снова.');
-      }
-    } else if (error.request) {
-      message.error('Ошибка сети. Проверьте подключение к серверу.');
-    } else {
-      message.error('Неожиданная ошибка. Попробуйте обновить страницу.');
+    if (error.response?.status === 401) {
+      useAuthStore.getState().logout();
+      window.location.href = '/login';
+      return Promise.reject(error);
     }
+    handleApiError(error);
     return Promise.reject(error);
   }
 );

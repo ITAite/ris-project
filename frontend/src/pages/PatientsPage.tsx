@@ -11,6 +11,7 @@ import dayjs from 'dayjs';
 import { useTranslation } from 'react-i18next';
 import { useNavigate } from 'react-router-dom';
 import { patientsApi } from '../api/client';
+import { handleApiError } from '../api/errorHandler';
 
 const { Title, Text } = Typography;
 
@@ -69,7 +70,7 @@ export const PatientsPage: React.FC = () => {
       form.resetFields();
       fetchPatients();
     } catch (error: any) {
-      message.error(error.response?.data?.detail || t('common.error'));
+      handleApiError(error, form);
     }
   };
 
@@ -84,7 +85,7 @@ export const PatientsPage: React.FC = () => {
       editForm.resetFields();
       fetchPatients();
     } catch (error: any) {
-      message.error(error.response?.data?.detail || t('common.error'));
+      handleApiError(error, editForm);
     }
   };
 
