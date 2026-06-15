@@ -6,6 +6,7 @@ import {
 import { BookOutlined, SearchOutlined, PlusOutlined, EditOutlined } from '@ant-design/icons';
 import { useTranslation } from 'react-i18next';
 import { refsApi } from '../api/client';
+import { FieldConstructor, FieldDefinition } from '../components/templates/FieldConstructor';
 
 const { Title } = Typography;
 
@@ -20,8 +21,10 @@ export const ReferencesPage: React.FC = () => {
   const [org, setOrg] = useState<any>(null);
   const [search, setSearch] = useState('');
   const [icdSearch, setIcdSearch] = useState('');
+  const [templateModality, setTemplateModality] = useState<string>('');
   const [deviceModal, setDeviceModal] = useState<{ open: boolean; device: any }>({ open: false, device: null });
   const [templateModal, setTemplateModal] = useState<{ open: boolean; template: any }>({ open: false, template: null });
+  const [templateFields, setTemplateFields] = useState<FieldDefinition[]>([]);
   const [orgModal, setOrgModal] = useState(false);
   const [deviceForm] = Form.useForm();
   const [templateForm] = Form.useForm();
@@ -67,7 +70,9 @@ export const ReferencesPage: React.FC = () => {
   const fetchTemplates = async () => {
     setLoading(true);
     try {
-      const response = await refsApi.protocolTemplates();
+      const params: any = {};
+      if (templateModality) params.modality = templateModality;
+      const response = await refsApi.protocolTemplates(params);
       setTemplates(response.data || []);
     } catch (error) {
       message.error(t('common.error'));
@@ -91,7 +96,7 @@ export const ReferencesPage: React.FC = () => {
     if (activeTab === 'icd10') fetchICD10();
     if (activeTab === 'templates') fetchTemplates();
     if (activeTab === 'organization') fetchOrg();
-  }, [activeTab, search, icdSearch]);
+  }, [activeTab, search, icdSearch, templateModality]);
 
   const handleSaveDevice = async (values: any) => {
     try {
@@ -111,7 +116,7 @@ export const ReferencesPage: React.FC = () => {
 
   const handleSaveTemplate = async (values: any) => {
     try {
-      const data = { ...values, fields_schema: values.fields_schema ? JSON.parse(values.fields_schema) : [] };
+      const data = { ...values, fields_schema: templateFields };
       if (templateModal.template) {
         await refsApi.updateTemplate(templateModal.template.id, data);
       } else {
@@ -120,6 +125,7 @@ export const ReferencesPage: React.FC = () => {
       message.success(t('common.success'));
       setTemplateModal({ open: false, template: null });
       templateForm.resetFields();
+      setTemplateFields([]);
       fetchTemplates();
     } catch (error: any) {
       message.error(error.response?.data?.detail || t('common.error'));
@@ -169,7 +175,8 @@ export const ReferencesPage: React.FC = () => {
     { title: 'Поля', dataIndex: 'fields_schema', key: 'fields', width: 80, render: (v: any[]) => `${v?.length || 0}` },
     { title: '', key: 'actions', width: 60, render: (_: any, record: any) => (
       <Button type="text" size="small" icon={<EditOutlined />} onClick={() => {
-        templateForm.setFieldsValue({ ...record, fields_schema: JSON.stringify(record.fields_schema || []) });
+        templateForm.setFieldsValue({ ...record, fields_schema: undefined });
+        setTemplateFields((record.fields_schema || []) as FieldDefinition[]);
         setTemplateModal({ open: true, template: record });
       }} />
     )},
@@ -226,10 +233,28 @@ export const ReferencesPage: React.FC = () => {
       label: t('references.templates'),
       children: (
         <div>
-          <Button type="primary" icon={<PlusOutlined />} size="small" style={{ marginBottom: 16 }}
-            onClick={() => { templateForm.resetFields(); setTemplateModal({ open: true, template: null }); }}>
-            {t('common.create')}
-          </Button>
+          <Row gutter={16} style={{ marginBottom: 16 }}>
+            <Col>
+              <Button type="primary" icon={<PlusOutlined />} size="small"
+                onClick={() => {
+                  templateForm.resetFields();
+                  setTemplateFields([]);
+                  setTemplateModal({ open: true, template: null });
+                }}>
+                {t('common.create')}
+              </Button>
+            </Col>
+            <Col>
+              <Select
+                placeholder="Все модальности"
+                allowClear
+                style={{ width: 160 }}
+                value={templateModality || undefined}
+                onChange={(v) => setTemplateModality(v || '')}
+                options={['CT', 'MR', 'CR', 'DX', 'US', 'MG', 'RF'].map(m => ({ value: m, label: m }))}
+              />
+            </Col>
+          </Row>
           <Spin spinning={loading}>
             <Table dataSource={templates} columns={templateColumns} rowKey="id" size="small" />
           </Spin>
@@ -292,8 +317,8 @@ export const ReferencesPage: React.FC = () => {
 
       <Modal title={templateModal.template ? t('common.edit') : t('references.templates')}
         open={templateModal.open}
-        onCancel={() => { setTemplateModal({ open: false, template: null }); templateForm.resetFields(); }}
-        onOk={() => templateForm.submit()} width={600}>
+        onCancel={() => { setTemplateModal({ open: false, template: null }); templateForm.resetFields(); setTemplateFields([]); }}
+        onOk={() => templateForm.submit()} width={700}>
         <Form form={templateForm} layout="vertical" onFinish={handleSaveTemplate}>
           <Row gutter={16}>
             <Col span={12}><Form.Item name="name_ru" label="Название" rules={[{ required: true }]}><Input /></Form.Item></Col>
@@ -302,7 +327,9 @@ export const ReferencesPage: React.FC = () => {
             </Form.Item></Col>
           </Row>
           <Form.Item name="body_part" label="Часть тела"><Input /></Form.Item>
-          <Form.Item name="fields_schema" label="Поля (JSON)"><Input.TextArea rows={4} placeholder='[{"field_key":"name","label_ru":"Label","type":"text"}]' /></Form.Item>
+          <Form.Item label="Поля">
+            <FieldConstructor value={templateFields} onChange={setTemplateFields} />
+          </Form.Item>
         </Form>
       </Modal>
 
