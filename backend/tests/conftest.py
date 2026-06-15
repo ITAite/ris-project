@@ -1,0 +1,158 @@
+"""
+Test configuration and fixtures for RIS MVP backend tests.
+"""
+import asyncio
+import pytest
+import pytest_asyncio
+from httpx import AsyncClient, ASGITransport
+from sqlalchemy.ext.asyncio import create_async_engine, AsyncSession, async_sessionmaker
+
+from app.core.database import Base, get_db
+from app.main import app
+from app.auth.password import hash_password
+from app.models.user import User
+from app.models.organization import Organization
+
+# Use PostgreSQL for testing (same server as app, separate database).
+# SQLite is incompatible with ARRAY/JSONB types used by Device.working_days etc.
+import os
+TEST_DATABASE_URL = os.environ.get(
+    "TEST_DATABASE_URL",
+    "postgresql+asyncpg://ris:ris@localhost:5432/ris_test"
+)
+
+test_engine = create_async_engine(TEST_DATABASE_URL, echo=False)
+TestSessionLocal = async_sessionmaker(
+    test_engine,
+    class_=AsyncSession,
+    expire_on_commit=False,
+    autocommit=False,
+    autoflush=False,
+)
+
+
+@pytest.fixture(scope="session")
+def event_loop():
+    loop = asyncio.new_event_loop()
+    yield loop
+    loop.close()
+
+
+@pytest_asyncio.fixture(autouse=True)
+async def setup_database():
+    """Create and drop all tables for each test."""
+    async with test_engine.begin() as conn:
+        await conn.run_sync(Base.metadata.create_all)
+    yield
+    async with test_engine.begin() as conn:
+        await conn.run_sync(Base.metadata.drop_all)
+
+
+async def override_get_db():
+    async with TestSessionLocal() as session:
+        try:
+            yield session
+            await session.commit()
+        except Exception:
+            await session.rollback()
+            raise
+        finally:
+            await session.close()
+
+
+# Override the dependency
+app.dependency_overrides[get_db] = override_get_db
+
+
+@pytest_asyncio.fixture
+async def client():
+    """Async HTTP client for testing API endpoints."""
+    transport = ASGITransport(app=app)
+    async with AsyncClient(transport=transport, base_url="http://test") as ac:
+        yield ac
+
+
+@pytest_asyncio.fixture
+async def test_db():
+    """Get a test database session."""
+    async with TestSessionLocal() as session:
+        yield session
+
+
+@pytest_asyncio.fixture
+async def test_org(test_db):
+    """Create a test organization."""
+    org = Organization(
+        name_ru="Тестовая организация",
+        name_kz="Тест ұйымы",
+        license_number="Лицензия МЗ РК № 12345",
+        address="г. Алматы, ул. Тестовая, 1",
+        phone="+7 (727) 111-22-33",
+    )
+    test_db.add(org)
+    await test_db.flush()
+    await test_db.refresh(org)
+    return org
+
+
+@pytest_asyncio.fixture
+async def test_admin(test_db, test_org):
+    """Create a test admin user."""
+    user = User(
+        org_id=test_org.id,
+        login="testadmin",
+        password_hash=hash_password("test123"),
+        role="ADMIN",
+        last_name="Администратор",
+        first_name="Тест",
+        email="admin@test.kz",
+        is_active=True,
+    )
+    test_db.add(user)
+    await test_db.flush()
+    await test_db.refresh(user)
+    await test_db.commit()
+    return user
+
+
+@pytest_asyncio.fixture
+async def test_registrar(test_db, test_org):
+    """Create a test registrar user."""
+    user = User(
+        org_id=test_org.id,
+        login="testregistrar",
+        password_hash=hash_password("test123"),
+        role="REGISTRAR",
+        last_name="Регистратор",
+        first_name="Тест",
+        email="registrar@test.kz",
+        is_active=True,
+    )
+    test_db.add(user)
+    await test_db.flush()
+    await test_db.refresh(user)
+    await test_db.commit()
+    return user
+
+
+@pytest_asyncio.fixture
+async def auth_token(client, test_admin):
+    """Get a JWT auth token for the test admin user."""
+    response = await client.post("/api/auth/login", json={
+        "login": "testadmin",
+        "password": "test123",
+    })
+    if response.status_code == 200:
+        return response.json()["access_token"]
+    # If login endpoint doesn't work yet, create a token manually
+    from app.auth.jwt import create_access_token
+    return create_access_token(
+        str(test_admin.id), test_admin.login, test_admin.role,
+        test_admin.first_name, test_admin.last_name
+    )
+
+
+@pytest_asyncio.fixture
+async def auth_headers(auth_token):
+    """Get auth headers with Bearer token."""
+    return {"Authorization": f"Bearer {auth_token}"}

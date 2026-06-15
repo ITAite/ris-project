@@ -1,0 +1,29 @@
+{
+  "Name": "RIS-Orthanc",
+  "DicomAet": "ORTHANC",
+  "DicomPort": 4242,
+  "HttpPort": 8042,
+  "RemoteAccessAllowed": true,
+  "AuthenticationEnabled": true,
+  "RegisteredUsers": {
+    "orthanc": "orthanc"
+  },
+  "StorageDirectory": "/var/lib/orthanc/db",
+  "IndexDirectory": "/var/lib/orthanc/db",
+  "MaximumStorageSize": 0,
+  "MaximumPatientCount": 0,
+  "StableAge": 60,
+  "MergeSeries": false,
+  "MergePatients": false,
+  "DicomModalitiesInDatabase": true,
+  "DicomModalities": {},
+  "DicomWebEnabled": true,
+  "WadoEnabled": true,
+  "StoneWebViewerEnabled": true,
+  "LuaEnabled": true,
+  "PythonEnabled": true,
+  "ExecuteLuaEnabled": true,
+  "HttpVerbose": false,
+  "DicomVerbose": false,
+  "Debug": false
+}
