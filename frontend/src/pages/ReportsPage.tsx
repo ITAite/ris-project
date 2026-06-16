@@ -45,12 +45,31 @@ export const ReportsPage: React.FC = () => {
     }
   };
 
-  const fetchTemplates = async () => {
+  const fetchTemplates = async (serviceId?: string) => {
     try {
-      const response = await refsApi.protocolTemplates();
+      const params: any = {};
+      if (serviceId) params.service_id = serviceId;
+      const response = await refsApi.protocolTemplates(params);
       setTemplates(response.data || []);
+      return response.data || [];
     } catch (error) {
       console.error('Failed to load templates:', error);
+      return [];
+    }
+  };
+
+  const loadTemplateForOrder = async (orderId: string) => {
+    try {
+      const orderRes = await ordersApi.get(orderId);
+      const serviceId = orderRes.data?.service_id;
+      if (!serviceId) return;
+
+      const tpls = await fetchTemplates(serviceId);
+      if (tpls.length > 0) {
+        handleTemplateChange(tpls[0].id);
+      }
+    } catch (error) {
+      console.error('Failed to load template for order:', error);
     }
   };
 
@@ -231,6 +250,7 @@ export const ReportsPage: React.FC = () => {
     }
     if (report.order_id) {
       fetchViewerUrl(report.order_id);
+      loadTemplateForOrder(report.order_id);
     }
     setEditModal({ open: true, report });
   };
@@ -381,7 +401,12 @@ export const ReportsPage: React.FC = () => {
             <Col span={6} style={{ borderRight: '1px solid #f0f0f0', padding: 16 }}>
               <Title level={5}>{t('orders.title')}</Title>
               <Form.Item name="order_id" label={t('orders.accessionNumber')} rules={[{ required: true }]}>
-                <Input placeholder="ID направления" disabled={!!editModal.report} />
+                <Input placeholder="ID направления" disabled={!!editModal.report}
+                  onChange={(e) => {
+                    if (e.target.value && !editModal.report) {
+                      loadTemplateForOrder(e.target.value);
+                    }
+                  }} />
               </Form.Item>
               <Form.Item name="protocol_template_id" label={t('reports.protocolTemplate')}>
                 <Select
