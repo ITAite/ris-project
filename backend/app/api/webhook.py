@@ -1,5 +1,4 @@
 import hmac
-from datetime import datetime
 from fastapi import APIRouter, HTTPException, Depends, Header
 from pydantic import BaseModel
 from sqlalchemy import select
@@ -10,6 +9,7 @@ from app.models.order import Order, OrderStatus
 from app.models.study import Study
 from app.models.unmatched_study import UnmatchedStudy
 from app.services.ws_manager import ws_manager
+from app.core.utils import utc_now
 
 settings = get_settings()
 router = APIRouter(prefix="/webhook", tags=["Webhook"])
@@ -117,13 +117,13 @@ async def orthanc_stored(
     if study:
         study.study_instance_uid = payload.study_instance_uid
         study.orthanc_study_id = payload.orthanc_instance_id
-        study.acquired_at = datetime.utcnow()
+        study.acquired_at = utc_now()
     else:
         study = Study(
             order_id=order.id,
             study_instance_uid=payload.study_instance_uid,
             orthanc_study_id=payload.orthanc_instance_id,
-            acquired_at=datetime.utcnow(),
+            acquired_at=utc_now(),
         )
         db.add(study)
 

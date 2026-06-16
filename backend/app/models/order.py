@@ -1,10 +1,10 @@
 import uuid
-from datetime import datetime
 from enum import Enum
 from sqlalchemy import Column, String, DateTime, Text, Boolean, ForeignKey, Enum as SAEnum
 from sqlalchemy.dialects.postgresql import UUID
 from sqlalchemy.orm import relationship
 from app.core.database import Base
+from app.core.utils import utc_now
 
 
 class OrderStatus(str, Enum):
@@ -43,7 +43,7 @@ class Order(Base):
         default=OrderStatus.NEW,
     )
     cancelled_reason = Column(Text)
-    created_at = Column(DateTime(timezone=True), default=datetime.utcnow)
+    created_at = Column(DateTime(timezone=True), default=utc_now)
     created_by = Column(UUID(as_uuid=True), ForeignKey("users.id"), nullable=True)
 
     # Relationships

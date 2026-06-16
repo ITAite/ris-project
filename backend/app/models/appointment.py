@@ -1,9 +1,9 @@
 import uuid
-from datetime import datetime
 from sqlalchemy import Column, DateTime, Text, ForeignKey
 from sqlalchemy.dialects.postgresql import UUID
 from sqlalchemy.orm import relationship
 from app.core.database import Base
+from app.core.utils import utc_now
 
 
 class Appointment(Base):
@@ -16,7 +16,7 @@ class Appointment(Base):
     slot_start = Column(DateTime(timezone=True), nullable=False)
     slot_end = Column(DateTime(timezone=True), nullable=False)
     notes = Column(Text)
-    created_at = Column(DateTime(timezone=True), default=datetime.utcnow)
+    created_at = Column(DateTime(timezone=True), default=utc_now)
 
     order = relationship("Order", back_populates="appointment", lazy="selectin")
     device = relationship("Device", lazy="selectin")

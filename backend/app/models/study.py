@@ -1,9 +1,9 @@
 import uuid
-from datetime import datetime
 from sqlalchemy import Column, String, DateTime, JSON, ForeignKey
 from sqlalchemy.dialects.postgresql import UUID
 from sqlalchemy.orm import relationship
 from app.core.database import Base
+from app.core.utils import utc_now
 
 
 class Study(Base):
@@ -17,7 +17,7 @@ class Study(Base):
     acquired_at = Column(DateTime(timezone=True))
     qc_status = Column(String(10))  # ACCEPTED|RETAKE
     qc_attempts = Column(JSON, default=list)
-    created_at = Column(DateTime(timezone=True), default=datetime.utcnow)
+    created_at = Column(DateTime(timezone=True), default=utc_now)
 
     order = relationship("Order", back_populates="study", lazy="selectin")
     technologist = relationship("User", lazy="selectin")

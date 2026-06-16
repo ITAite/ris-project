@@ -1,8 +1,8 @@
 import uuid
-from datetime import datetime
 from sqlalchemy import Column, String, DateTime, Text, Boolean, JSON, ForeignKey
 from sqlalchemy.dialects.postgresql import UUID
 from app.core.database import Base
+from app.core.utils import utc_now
 
 
 class ProtocolTemplate(Base):
@@ -20,4 +20,4 @@ class ProtocolTemplate(Base):
     conclusion_template = Column(Text)
     version = Column(String(10), nullable=False, default="1")
     is_active = Column(Boolean, default=True)
-    created_at = Column(DateTime(timezone=True), default=datetime.utcnow)
+    created_at = Column(DateTime(timezone=True), default=utc_now)

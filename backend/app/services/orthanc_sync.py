@@ -1,5 +1,4 @@
 """Синхронизация исследований Orthanc ↔ RIS."""
-from datetime import datetime
 
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -8,6 +7,7 @@ from app.adapters.orthanc import orthanc_adapter
 from app.models.order import Order, OrderStatus
 from app.models.study import Study
 from app.models.unmatched_study import UnmatchedStudy
+from app.core.utils import utc_now
 
 
 async def link_study_to_order(
@@ -22,13 +22,13 @@ async def link_study_to_order(
     if study:
         study.study_instance_uid = study_instance_uid
         study.orthanc_study_id = orthanc_study_id
-        study.acquired_at = study.acquired_at or datetime.utcnow()
+        study.acquired_at = study.acquired_at or utc_now()
     else:
         study = Study(
             order_id=order.id,
             study_instance_uid=study_instance_uid,
             orthanc_study_id=orthanc_study_id,
-            acquired_at=datetime.utcnow(),
+            acquired_at=utc_now(),
         )
         db.add(study)
 

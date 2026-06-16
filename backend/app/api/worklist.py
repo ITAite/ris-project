@@ -1,5 +1,5 @@
 from uuid import UUID
-from datetime import datetime, date
+from datetime import date
 from fastapi import APIRouter, HTTPException, Depends, Query
 from sqlalchemy import select, func
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -15,6 +15,7 @@ from app.models.unmatched_study import UnmatchedStudy
 from app.models.audit_log import AuditLog
 from app.services.orthanc_sync import sync_orthanc_studies
 from app.services.ws_manager import ws_manager
+from app.core.utils import utc_now
 
 router = APIRouter(prefix="/worklist", tags=["Worklist"])
 
@@ -155,13 +156,13 @@ async def resolve_unmatched_study(
     if study:
         study.study_instance_uid = unmatched.study_instance_uid
         study.orthanc_study_id = unmatched.orthanc_study_id
-        study.acquired_at = datetime.utcnow()
+        study.acquired_at = utc_now()
     else:
         study = Study(
             order_id=order.id,
             study_instance_uid=unmatched.study_instance_uid,
             orthanc_study_id=unmatched.orthanc_study_id,
-            acquired_at=datetime.utcnow(),
+            acquired_at=utc_now(),
         )
         db.add(study)
 
@@ -178,7 +179,7 @@ async def resolve_unmatched_study(
             "order_id": str(order.id),
             "study_instance_uid": unmatched.study_instance_uid,
         },
-        timestamp=datetime.utcnow(),
+        timestamp=utc_now(),
     )
     db.add(audit)
 
@@ -222,7 +223,7 @@ async def mark_arrived(
         "accession_number": order.accession_number,
         "status": order.status.value,
     })
-    return {"status": OrderStatus.ARRIVED.value, "timestamp": datetime.utcnow().isoformat()}
+    return {"status": OrderStatus.ARRIVED.value, "timestamp": utc_now().isoformat()}
 
 
 @router.post("/{order_id}/in-progress")
@@ -247,7 +248,7 @@ async def mark_in_progress(
         "accession_number": order.accession_number,
         "status": order.status.value,
     })
-    return {"status": OrderStatus.IN_PROGRESS.value, "timestamp": datetime.utcnow().isoformat()}
+    return {"status": OrderStatus.IN_PROGRESS.value, "timestamp": utc_now().isoformat()}
 
 
 @router.post("/{order_id}/qc")
@@ -274,7 +275,7 @@ async def quality_control(
     study.qc_attempts.append({
         "status": status,
         "comment": comment,
-        "timestamp": datetime.utcnow().isoformat(),
+        "timestamp": utc_now().isoformat(),
         "technologist_id": str(current_user.id),
     })
 
@@ -291,4 +292,4 @@ async def quality_control(
         "status": order.status.value,
         "qc_status": status,
     })
-    return {"status": order.status.value, "qc_status": status, "timestamp": datetime.utcnow().isoformat()}
+    return {"status": order.status.value, "qc_status": status, "timestamp": utc_now().isoformat()}

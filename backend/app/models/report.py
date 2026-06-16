@@ -1,9 +1,9 @@
 import uuid
-from datetime import datetime
 from sqlalchemy import Column, String, DateTime, Text, Boolean, JSON, ForeignKey
 from sqlalchemy.dialects.postgresql import UUID, ARRAY
 from sqlalchemy.orm import relationship
 from app.core.database import Base
+from app.core.utils import utc_now
 
 
 class Report(Base):
@@ -25,8 +25,8 @@ class Report(Base):
     signed_at = Column(DateTime(timezone=True))
     content_hash = Column(String(64))
     issued_at = Column(DateTime(timezone=True))
-    created_at = Column(DateTime(timezone=True), default=datetime.utcnow)
-    updated_at = Column(DateTime(timezone=True), default=datetime.utcnow, onupdate=datetime.utcnow)
+    created_at = Column(DateTime(timezone=True), default=utc_now)
+    updated_at = Column(DateTime(timezone=True), default=utc_now, onupdate=utc_now)
 
     order = relationship("Order", back_populates="reports", lazy="selectin")
     radiologist = relationship("User", lazy="selectin")

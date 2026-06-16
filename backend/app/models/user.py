@@ -1,9 +1,9 @@
 import uuid
-from datetime import datetime
 from sqlalchemy import Column, String, DateTime, Boolean, ForeignKey
 from sqlalchemy.dialects.postgresql import UUID
 from sqlalchemy.orm import relationship
 from app.core.database import Base
+from app.core.utils import utc_now
 
 
 class User(Base):
@@ -23,7 +23,7 @@ class User(Base):
     phone = Column(String(20))
     default_device_id = Column(UUID(as_uuid=True), ForeignKey("devices.id"), nullable=True)
     is_active = Column(Boolean, default=True)
-    created_at = Column(DateTime(timezone=True), default=datetime.utcnow)
+    created_at = Column(DateTime(timezone=True), default=utc_now)
 
     # Relationships
     organization = relationship("Organization", foreign_keys=[org_id])

@@ -1,8 +1,8 @@
 import uuid
-from datetime import datetime
 from sqlalchemy import Column, String, DateTime, Text
 from sqlalchemy.dialects.postgresql import UUID
 from app.core.database import Base
+from app.core.utils import utc_now
 
 
 class Organization(Base):
@@ -14,4 +14,4 @@ class Organization(Base):
     license_number = Column(String(50))
     address = Column(Text)
     phone = Column(String(20))
-    created_at = Column(DateTime(timezone=True), default=datetime.utcnow)
+    created_at = Column(DateTime(timezone=True), default=utc_now)

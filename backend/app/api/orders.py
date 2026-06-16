@@ -1,5 +1,4 @@
 from uuid import UUID
-from datetime import datetime
 from fastapi import APIRouter, HTTPException, Depends, Query
 from fastapi.responses import Response
 from sqlalchemy import select, func, or_
@@ -19,6 +18,7 @@ from app.services.pdf import generate_order_pdf
 from app.services.accession_number import generate_accession_number
 from app.services.status_machine import validate_status_transition, InvalidStatusTransition
 from app.services.orthanc_sync import resolve_study_for_order
+from app.core.utils import utc_now
 
 router = APIRouter(prefix="/orders", tags=["Orders"])
 
@@ -155,7 +155,7 @@ async def create_order(
             "status": order.status,
             "referring_physician_id": order.referring_physician_id,
         }),
-        timestamp=datetime.utcnow(),
+        timestamp=utc_now(),
     )
     db.add(audit)
     await db.flush()
@@ -196,7 +196,7 @@ async def update_order_status(
         user_id=current_user.id,
         before_json=json_safe({"status": old_status, "cancelled_reason": old_cancelled_reason}),
         after_json=json_safe({"status": order.status, "cancelled_reason": order.cancelled_reason}),
-        timestamp=datetime.utcnow(),
+        timestamp=utc_now(),
     )
     db.add(audit)
     await db.flush()
