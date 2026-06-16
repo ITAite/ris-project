@@ -66,7 +66,7 @@ class TestUnmatchedStudy:
 
         payload = {
             "study_instance_uid": "1.2.826.0.1.3680043.9.7433.unmatched",
-            "accession_number": "NO-SUCH-ORDER-999",
+            "accession_number": "NO-SUCH-999",
             "orthanc_instance_id": "orthanc-study-unmatched",
             "patient_id": "PAT999",
             "patient_name": "UNMATCHED^PATIENT",
@@ -89,7 +89,7 @@ class TestUnmatchedStudy:
         )
         unmatched = result.scalar_one_or_none()
         assert unmatched is not None
-        assert unmatched.accession_number == "NO-SUCH-ORDER-999"
+        assert unmatched.accession_number == "NO-SUCH-999"
         assert unmatched.orthanc_study_id == "orthanc-study-unmatched"
         assert unmatched.patient_id_dicom == "PAT999"
         assert unmatched.patient_name_dicom == "UNMATCHED^PATIENT"
