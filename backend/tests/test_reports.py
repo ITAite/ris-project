@@ -462,7 +462,7 @@ class TestCITO:
         from app.models.service import Service
         from app.models.audit_log import AuditLog
         from app.auth.password import hash_password
-        from datetime import date, datetime
+        from datetime import date, datetime, timezone
         from sqlalchemy import select
 
         svc = Service(
@@ -551,7 +551,7 @@ class TestCITO:
         from app.models.service import Service
         from app.models.audit_log import AuditLog
         from app.auth.password import hash_password
-        from datetime import date, datetime
+        from datetime import date, datetime, timezone
         from sqlalchemy import select
 
         svc = Service(
