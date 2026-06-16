@@ -2,6 +2,7 @@
 Tests for Report-related features: versioning, second opinion, CITO.
 """
 import pytest
+from sqlalchemy import select
 from app.services.status_machine import validate_status_transition, InvalidStatusTransition
 from app.auth.jwt import create_access_token
 
@@ -49,7 +50,7 @@ class TestCITONotification:
 
     def test_critical_finding_stamps_pdf(self):
         """PDF should have red 'КРИТИЧЕСКАЯ НАХОДКА' stamp."""
-        from app.services.pdf_generator import generate_report_pdf
+        from app.services.pdf import generate_report_pdf
         # Generate PDF with critical finding
         report_data = {
             "status": "ISSUED",
@@ -99,7 +100,7 @@ class TestCITONotification:
 
     def test_draft_pdf_has_watermark(self):
         """DRAFT PDF should have 'ЧЕРНОВИК' watermark."""
-        from app.services.pdf_generator import generate_report_pdf
+        from app.services.pdf import generate_report_pdf
         report_data = {
             "status": "DRAFT",
             "description_text": "Описание",
@@ -149,7 +150,7 @@ class TestPDFGeneration:
 
     def test_order_pdf_generation(self):
         """Test order PDF can be generated."""
-        from app.services.pdf_generator import generate_order_pdf
+        from app.services.pdf import generate_order_pdf
         import time
 
         order_data = {
@@ -272,14 +273,15 @@ class TestRBACReferrer:
         test_db.add(order3)
         await test_db.flush()
 
-        monkeypatch.setattr(orders_module.settings, 'SECRET_KEY', 'test-secret-key-for-jwt')
+        from app.auth import jwt as jwt_module
+        monkeypatch.setattr(jwt_module.settings, 'SECRET_KEY', 'test-secret-key-for-jwt')
         token = create_access_token(
             str(referrer.id), referrer.login, referrer.role,
             referrer.first_name, referrer.last_name
         )
 
         response = await client.get(
-            "/api/orders/",
+            "/api/orders",
             headers={"Authorization": f"Bearer {token}"},
         )
         assert response.status_code == 200
@@ -367,7 +369,8 @@ class TestReportNewVersion:
         report.status = "SIGNED"
         await test_db.flush()
 
-        monkeypatch.setattr(reports_module.settings, 'SECRET_KEY', 'test-secret-key-for-jwt')
+        from app.auth import jwt as jwt_module
+        monkeypatch.setattr(jwt_module.settings, 'SECRET_KEY', 'test-secret-key-for-jwt')
         token = create_access_token(
             str(radiologist.id), radiologist.login, radiologist.role,
             radiologist.first_name, radiologist.last_name
@@ -402,7 +405,8 @@ class TestReportNewVersion:
 
         radiologist, order, report = await self._make_signed_report(test_db, "v3")
 
-        monkeypatch.setattr(reports_module.settings, 'SECRET_KEY', 'test-secret-key-for-jwt')
+        from app.auth import jwt as jwt_module
+        monkeypatch.setattr(jwt_module.settings, 'SECRET_KEY', 'test-secret-key-for-jwt')
         token = create_access_token(
             str(radiologist.id), radiologist.login, radiologist.role,
             radiologist.first_name, radiologist.last_name
@@ -430,7 +434,8 @@ class TestReportNewVersion:
         report.status = "DRAFT"
         await test_db.flush()
 
-        monkeypatch.setattr(reports_module.settings, 'SECRET_KEY', 'test-secret-key-for-jwt')
+        from app.auth import jwt as jwt_module
+        monkeypatch.setattr(jwt_module.settings, 'SECRET_KEY', 'test-secret-key-for-jwt')
         token = create_access_token(
             str(radiologist.id), radiologist.login, radiologist.role,
             radiologist.first_name, radiologist.last_name
@@ -511,7 +516,8 @@ class TestCITO:
         await test_db.flush()
         await test_db.refresh(report)
 
-        monkeypatch.setattr(reports_module.settings, 'SECRET_KEY', 'test-secret-key-for-jwt')
+        from app.auth import jwt as jwt_module
+        monkeypatch.setattr(jwt_module.settings, 'SECRET_KEY', 'test-secret-key-for-jwt')
         token = create_access_token(
             str(radiologist.id), radiologist.login, radiologist.role,
             radiologist.first_name, radiologist.last_name
@@ -599,7 +605,8 @@ class TestCITO:
         await test_db.flush()
         await test_db.refresh(report)
 
-        monkeypatch.setattr(reports_module.settings, 'SECRET_KEY', 'test-secret-key-for-jwt')
+        from app.auth import jwt as jwt_module
+        monkeypatch.setattr(jwt_module.settings, 'SECRET_KEY', 'test-secret-key-for-jwt')
         token = create_access_token(
             str(radiologist.id), radiologist.login, radiologist.role,
             radiologist.first_name, radiologist.last_name
@@ -695,7 +702,8 @@ class TestReportAuthorship:
 
         author, other, order, report = await self._make_test_objects(test_db, "012")
 
-        monkeypatch.setattr(reports_module.settings, 'SECRET_KEY', 'test-secret-key-for-jwt')
+        from app.auth import jwt as jwt_module
+        monkeypatch.setattr(jwt_module.settings, 'SECRET_KEY', 'test-secret-key-for-jwt')
         token = create_access_token(
             str(other.id), other.login, other.role,
             other.first_name, other.last_name
@@ -719,7 +727,8 @@ class TestReportAuthorship:
 
         author, other, order, report = await self._make_test_objects(test_db, "013")
 
-        monkeypatch.setattr(reports_module.settings, 'SECRET_KEY', 'test-secret-key-for-jwt')
+        from app.auth import jwt as jwt_module
+        monkeypatch.setattr(jwt_module.settings, 'SECRET_KEY', 'test-secret-key-for-jwt')
         token = create_access_token(
             str(other.id), other.login, other.role,
             other.first_name, other.last_name
@@ -740,7 +749,8 @@ class TestReportAuthorship:
 
         _, _, order, report = await self._make_test_objects(test_db, "014")
 
-        monkeypatch.setattr(reports_module.settings, 'SECRET_KEY', 'test-secret-key-for-jwt')
+        from app.auth import jwt as jwt_module
+        monkeypatch.setattr(jwt_module.settings, 'SECRET_KEY', 'test-secret-key-for-jwt')
         token = create_access_token(
             str(test_admin.id), test_admin.login, test_admin.role,
             test_admin.first_name, test_admin.last_name
