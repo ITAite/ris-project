@@ -302,7 +302,7 @@ class TestReportNewVersion:
         from app.models.patient import Patient
         from app.models.service import Service
         from app.auth.password import hash_password
-        from datetime import date, datetime
+        from datetime import date, datetime, timezone
 
         svc = Service(
             code_gombp=f"B{suffix}",
