@@ -11,7 +11,7 @@ from app.auth.jwt import get_current_user
 from app.schemas.auth import UserMe
 from app.schemas.report import ReportCreate, ReportResponse, ReportSignRequest
 from app.models.report import Report
-from app.models.order import Order
+from app.models.order import Order, OrderStatus
 from app.models.audit_log import AuditLog
 from app.services.audit import json_safe
 from app.services.status_machine import validate_status_transition
@@ -109,7 +109,7 @@ async def create_report(
     order_result = await db.execute(select(Order).where(Order.id == data.order_id))
     order = order_result.scalar_one_or_none()
     if order:
-        order.status = "REPORTING"
+        order.status = OrderStatus.REPORTING
         await db.flush()
 
     audit = AuditLog(
@@ -168,9 +168,9 @@ async def new_report_version(
     # Если заказ был ISSUED — перевести в REPORTING
     order_result = await db.execute(select(Order).where(Order.id == report.order_id))
     order = order_result.scalar_one_or_none()
-    if order and order.status == "ISSUED":
-        validate_status_transition(order.status, "REPORTING")
-        order.status = "REPORTING"
+    if order and order.status == OrderStatus.ISSUED:
+        validate_status_transition(order.status, OrderStatus.REPORTING)
+        order.status = OrderStatus.REPORTING
 
     await db.flush()
     await db.refresh(new_report)
@@ -263,7 +263,7 @@ async def sign_report(
     order_result = await db.execute(select(Order).where(Order.id == report.order_id))
     order = order_result.scalar_one_or_none()
     if order:
-        order.status = "SIGNED"
+        order.status = OrderStatus.SIGNED
         await db.flush()
 
     audit = AuditLog(
@@ -308,13 +308,13 @@ async def issue_report(
     order_result = await db.execute(select(Order).where(Order.id == report.order_id))
     order = order_result.scalar_one_or_none()
     if order:
-        order.status = "ISSUED"
+        order.status = OrderStatus.ISSUED
 
     await ws_manager.broadcast("worklist", {
         "type": "status_changed",
         "order_id": str(report.order_id),
         "accession_number": order.accession_number if order else None,
-        "status": "ISSUED",
+        "status": OrderStatus.ISSUED.value,
         "report_id": str(report.id),
     })
 

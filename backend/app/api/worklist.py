@@ -8,7 +8,7 @@ from app.core.database import get_db
 from app.auth.rbac import technologist_only, any_authenticated, admin_only
 from app.schemas.auth import UserMe
 from app.schemas.order import OrderResponse
-from app.models.order import Order
+from app.models.order import Order, OrderStatus
 from app.models.study import Study
 from app.models.unmatched_study import UnmatchedStudy
 from app.models.audit_log import AuditLog
@@ -35,7 +35,13 @@ async def get_worklist(
     query = select(Order).order_by(Order.created_at.desc())
 
     if not status:
-        query = query.where(Order.status.in_(["SCHEDULED", "ARRIVED", "IN_PROGRESS", "ACQUIRED", "TO_REPORT"]))
+        query = query.where(Order.status.in_([
+            OrderStatus.SCHEDULED,
+            OrderStatus.ARRIVED,
+            OrderStatus.IN_PROGRESS,
+            OrderStatus.ACQUIRED,
+            OrderStatus.TO_REPORT,
+        ]))
     else:
         query = query.where(Order.status == status)
 
@@ -125,20 +131,20 @@ async def resolve_unmatched_study(
     if not unmatched:
         raise HTTPException(status_code=404, detail="Несопоставленная студия не найдена")
 
+    if unmatched.resolved == "Y":
+        raise HTTPException(status_code=409, detail="Студия уже привязана")
+
     order_result = await db.execute(select(Order).where(Order.id == data.order_id))
     order = order_result.scalar_one_or_none()
     if not order:
         raise HTTPException(status_code=404, detail="Направление не найдено")
 
-    if unmatched.resolved == "Y":
-        raise HTTPException(status_code=409, detail="Студия уже привязана")
-
     try:
-        validate_status_transition(order.status, "ACQUIRED")
+        validate_status_transition(order.status, OrderStatus.ACQUIRED)
     except Exception as e:
         raise HTTPException(status_code=422, detail=str(e))
 
-    order.status = "ACQUIRED"
+    order.status = OrderStatus.ACQUIRED
 
     study_result = await db.execute(
         select(Study).where(Study.order_id == order.id)
@@ -203,18 +209,18 @@ async def mark_arrived(
     if not order:
         raise HTTPException(status_code=404, detail="Направление не найдено")
 
-    if order.status not in ["SCHEDULED", "NEW"]:
+    if order.status not in [OrderStatus.SCHEDULED, OrderStatus.NEW]:
         raise HTTPException(status_code=400, detail="Неверный статус для отметки прибытия")
 
-    order.status = "ARRIVED"
+    order.status = OrderStatus.ARRIVED
     await db.flush()
     await ws_manager.broadcast("worklist", {
         "type": "status_changed",
         "order_id": str(order.id),
         "accession_number": order.accession_number,
-        "status": order.status,
+        "status": order.status.value,
     })
-    return {"status": "ARRIVED", "timestamp": datetime.utcnow().isoformat()}
+    return {"status": OrderStatus.ARRIVED.value, "timestamp": datetime.utcnow().isoformat()}
 
 
 @router.post("/{order_id}/in-progress")
@@ -228,18 +234,18 @@ async def mark_in_progress(
     if not order:
         raise HTTPException(status_code=404, detail="Направление не найдено")
 
-    if order.status not in ["ARRIVED", "SCHEDULED"]:
+    if order.status not in [OrderStatus.ARRIVED, OrderStatus.SCHEDULED]:
         raise HTTPException(status_code=400, detail="Неверный статус для начала исследования")
 
-    order.status = "IN_PROGRESS"
+    order.status = OrderStatus.IN_PROGRESS
     await db.flush()
     await ws_manager.broadcast("worklist", {
         "type": "status_changed",
         "order_id": str(order.id),
         "accession_number": order.accession_number,
-        "status": order.status,
+        "status": order.status.value,
     })
-    return {"status": "IN_PROGRESS", "timestamp": datetime.utcnow().isoformat()}
+    return {"status": OrderStatus.IN_PROGRESS.value, "timestamp": datetime.utcnow().isoformat()}
 
 
 @router.post("/{order_id}/qc")
@@ -271,16 +277,16 @@ async def quality_control(
     })
 
     if status == "ACCEPTED":
-        order.status = "TO_REPORT"
+        order.status = OrderStatus.TO_REPORT
     elif status == "RETAKE":
-        order.status = "IN_PROGRESS"
+        order.status = OrderStatus.IN_PROGRESS
 
     await db.flush()
     await ws_manager.broadcast("worklist", {
         "type": "status_changed",
         "order_id": str(order.id),
         "accession_number": order.accession_number,
-        "status": order.status,
+        "status": order.status.value,
         "qc_status": status,
     })
-    return {"status": order.status, "qc_status": status, "timestamp": datetime.utcnow().isoformat()}
+    return {"status": order.status.value, "qc_status": status, "timestamp": datetime.utcnow().isoformat()}

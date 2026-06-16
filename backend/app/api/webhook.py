@@ -6,7 +6,7 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 from app.core.database import get_db
 from app.core.config import get_settings
-from app.models.order import Order
+from app.models.order import Order, OrderStatus
 from app.models.study import Study
 from app.models.unmatched_study import UnmatchedStudy
 from app.services.ws_manager import ws_manager
@@ -16,8 +16,8 @@ router = APIRouter(prefix="/webhook", tags=["Webhook"])
 
 
 class OrthancStoredPayload(BaseModel):
-    study_instance_uid: str
-    accession_number: str
+    study_instance_uid: str | None = None
+    accession_number: str | None = None
     series_uid: str = ""
     sop_instance_uid: str = ""
     modality: str = ""
@@ -97,8 +97,8 @@ async def orthanc_stored(
         }
 
     # 3. Обновляем статус заказа на ACQUIRED
-    if order.status in ["IN_PROGRESS", "ARRIVED", "SCHEDULED"]:
-        order.status = "ACQUIRED"
+    if order.status in [OrderStatus.IN_PROGRESS, OrderStatus.ARRIVED, OrderStatus.SCHEDULED]:
+        order.status = OrderStatus.ACQUIRED
 
     await ws_manager.broadcast("worklist", {
         "type": "study_acquired",

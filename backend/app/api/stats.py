@@ -8,7 +8,7 @@ import io
 from app.core.database import get_db
 from app.auth.rbac import any_authenticated, head_only, admin_only
 from app.schemas.auth import UserMe
-from app.models.order import Order
+from app.models.order import Order, OrderStatus
 from app.models.report import Report
 from app.models.device import Device
 from app.models.user import User
@@ -44,7 +44,7 @@ async def dashboard(
         .where(func.date(Order.created_at) >= start_date)
         .group_by(Order.status)
     )
-    by_status = {row[0]: row[1] for row in result.all()}
+    by_status = {(row[0].value if row[0] else None): row[1] for row in result.all()}
 
     # By modality
     result = await db.execute(

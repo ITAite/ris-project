@@ -8,7 +8,7 @@ from app.auth.rbac import registrar_only, any_authenticated
 from app.schemas.auth import UserMe
 from app.models.appointment import Appointment
 from app.models.device import Device
-from app.models.order import Order
+from app.models.order import Order, OrderStatus
 from app.models.service import Service
 from app.adapters.orthanc import orthanc_adapter
 from app.models.study import Study
@@ -124,8 +124,8 @@ async def create_appointment(
     
     # Update order status
     if order:
-        order.status = "SCHEDULED"
-        
+        order.status = OrderStatus.SCHEDULED
+
         # Публикация в DICOM MWL (ТЗ F4.1)
         # Создаём/обновляем Study с валидным DICOM StudyInstanceUID для последующего авто-сопоставления
         study_uid = generate_study_instance_uid()
@@ -174,7 +174,7 @@ async def create_appointment(
 
     await db.flush()
     await db.refresh(appointment)
-    return {"id": str(appointment.id), "status": "SCHEDULED"}
+    return {"id": str(appointment.id), "status": OrderStatus.SCHEDULED.value}
 
 
 @router.delete("/appointments/{appointment_id}")
@@ -192,8 +192,8 @@ async def cancel_appointment(
     order_result = await db.execute(select(Order).where(Order.id == appointment.order_id))
     order = order_result.scalar_one_or_none()
     if order:
-        order.status = "NEW"
-    
+        order.status = OrderStatus.NEW
+
     await db.delete(appointment)
     await db.flush()
     return {"status": "cancelled"}
