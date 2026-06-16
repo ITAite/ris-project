@@ -2,8 +2,9 @@ import React, { useState, useEffect } from 'react';
 import {
   Table, Button, Select, Tag, message, Typography, Spin, Space, Modal, Form, Input, Tabs, Badge,
 } from 'antd';
+import { useNavigate } from 'react-router-dom';
 import {
-  ExperimentOutlined, CheckCircleOutlined, ReloadOutlined, WarningOutlined, LinkOutlined,
+  ExperimentOutlined, CheckCircleOutlined, ReloadOutlined, WarningOutlined, LinkOutlined, FileAddOutlined,
 } from '@ant-design/icons';
 import { useTranslation } from 'react-i18next';
 import { worklistApi, refsApi, ordersApi } from '../api/client';
@@ -20,6 +21,7 @@ const STATUS_MAP: Record<string, { label: string; color: string }> = {
 };
 
 export const WorklistPage: React.FC = () => {
+  const navigate = useNavigate();
   const { t } = useTranslation();
   const [orders, setOrders] = useState<any[]>([]);
   const [devices, setDevices] = useState<any[]>([]);
@@ -197,6 +199,9 @@ export const WorklistPage: React.FC = () => {
         }
         if (record.status === 'ACQUIRED') {
           actions.push(<Button key="qc" size="small" type="primary" icon={<CheckCircleOutlined />} onClick={() => handleAction(record.id, 'qc')}>QC</Button>);
+        }
+        if (record.status === 'TO_REPORT') {
+          actions.push(<Button key="report" size="small" type="primary" icon={<FileAddOutlined />} onClick={() => navigate(`/reports?order_id=${record.id}`)}>Написать заключение</Button>);
         }
         return <Space size="small">{actions}</Space>;
       },

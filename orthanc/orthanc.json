@@ -4,10 +4,7 @@
   "DicomPort": 4242,
   "HttpPort": 8042,
   "RemoteAccessAllowed": true,
-  "AuthenticationEnabled": true,
-  "RegisteredUsers": {
-    "orthanc": "orthanc"
-  },
+  "AuthenticationEnabled": false,
   "StorageDirectory": "/var/lib/orthanc/db",
   "IndexDirectory": "/var/lib/orthanc/db",
   "MaximumStorageSize": 0,
@@ -22,6 +19,10 @@
   "StoneWebViewerEnabled": true,
   "LuaEnabled": true,
   "PythonEnabled": true,
+  "Plugins": [
+    "/usr/share/orthanc/plugins-available/libStoneWebViewer.so",
+    "/usr/share/orthanc/plugins-available/libOrthancDicomWeb.so"
+  ],
   "ExecuteLuaEnabled": true,
   "HttpVerbose": false,
   "DicomVerbose": false,
