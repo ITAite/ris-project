@@ -493,9 +493,12 @@ export const ReportsPage: React.FC = () => {
               {viewerState.error && <Alert message={viewerState.error} type="warning" showIcon style={{ marginBottom: 8 }} />}
               {viewerState.url && (
                 <div style={{ marginBottom: 12 }}>
+                  <Text type="secondary" style={{ fontSize: 12, display: 'block', marginBottom: 4 }}>
+                    Stone Web Viewer · Orthanc
+                  </Text>
                   <iframe
                     src={viewerState.url}
-                    style={{ width: '100%', height: 400, border: '1px solid #f0f0f0', borderRadius: 4 }}
+                    style={{ width: '100%', height: 280, border: '1px solid #f0f0f0', borderRadius: 4 }}
                     title="DICOM Viewer"
                   />
                 </div>
