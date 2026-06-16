@@ -10,6 +10,7 @@ import { WorklistPage } from './pages/WorklistPage';
 import { ReportsPage } from './pages/ReportsPage';
 import { ReferencesPage } from './pages/ReferencesPage';
 import { AdminPage } from './pages/AdminPage';
+import { DicomViewerPage } from './pages/DicomViewerPage';
 
 function App() {
   const { isAuthenticated } = useAuthStore();
@@ -33,6 +34,7 @@ function App() {
         <Route path="/schedule" element={<SchedulePage />} />
         <Route path="/worklist" element={<WorklistPage />} />
         <Route path="/reports" element={<ReportsPage />} />
+        <Route path="/viewer/:orderId" element={<DicomViewerPage />} />
         <Route path="/references" element={<ReferencesPage />} />
         <Route path="/admin" element={<AdminPage />} />
         <Route path="*" element={<Navigate to="/" replace />} />

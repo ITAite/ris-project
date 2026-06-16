@@ -13,7 +13,6 @@ from app.models.appointment import Appointment
 from app.models.study import Study
 from app.models.unmatched_study import UnmatchedStudy
 from app.models.audit_log import AuditLog
-from app.services.status_machine import validate_status_transition
 from app.services.orthanc_sync import sync_orthanc_studies
 from app.services.ws_manager import ws_manager
 
@@ -135,10 +134,17 @@ async def resolve_unmatched_study(
     if not order:
         raise HTTPException(status_code=404, detail="Направление не найдено")
 
-    try:
-        validate_status_transition(order.status, OrderStatus.ACQUIRED)
-    except Exception as e:
-        raise HTTPException(status_code=422, detail=str(e))
+    if order.status not in (
+        OrderStatus.NEW,
+        OrderStatus.SCHEDULED,
+        OrderStatus.ARRIVED,
+        OrderStatus.IN_PROGRESS,
+        OrderStatus.ACQUIRED,
+    ):
+        raise HTTPException(
+            status_code=422,
+            detail="Привязать снимки можно только к направлению до этапа описания",
+        )
 
     order.status = OrderStatus.ACQUIRED
 
