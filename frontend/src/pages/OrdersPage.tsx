@@ -175,10 +175,10 @@ export const OrdersPage: React.FC = () => {
       },
     },
     {
-      title: t('common.filter'),
+      title: t('orders.status'),
       dataIndex: 'status',
       key: 'status',
-      width: 130,
+      width: 120,
       render: (v: string) => (
         <span className={`status-badge status-${v.toLowerCase()}`}>
           {(STATUS_MAP[v] || { label: v }).label}
@@ -219,6 +219,7 @@ export const OrdersPage: React.FC = () => {
       <Spin spinning={loading}>
         <Table dataSource={orders} columns={columns} rowKey="id" size="small"
           pagination={{ pageSize: 20 }}
+          scroll={{ x: 'max-content' }}
           rowClassName={(record: any) => record.priority === 'CITO' ? 'cito-row' : ''}
           locale={{ emptyText: <div style={{ padding: 60, textAlign: 'center', color: 'var(--c-text2)' }}>
             <FileTextOutlined style={{ fontSize: 40, marginBottom: 12, opacity: 0.3 }} />
