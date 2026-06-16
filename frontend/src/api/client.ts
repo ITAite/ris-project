@@ -50,7 +50,7 @@ export const patientsApi = {
 };
 
 export const ordersApi = {
-  list: (params?: { status?: string; patient_id?: string; page?: number; limit?: number }) =>
+  list: (params?: { status?: string; patient_id?: string; search?: string; page?: number; limit?: number }) =>
     apiClient.get('/orders', { params }),
   get: (id: string) => apiClient.get(`/orders/${id}`),
   create: (data: unknown) => apiClient.post('/orders', data),

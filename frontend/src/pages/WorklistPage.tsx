@@ -5,6 +5,7 @@ import {
 import { useNavigate } from 'react-router-dom';
 import {
   ExperimentOutlined, CheckCircleOutlined, ReloadOutlined, WarningOutlined, LinkOutlined, FileAddOutlined,
+  EyeOutlined,
 } from '@ant-design/icons';
 import { useTranslation } from 'react-i18next';
 import { worklistApi, refsApi, ordersApi } from '../api/client';
@@ -126,11 +127,9 @@ export const WorklistPage: React.FC = () => {
     setOrderSearch(value);
     if (value.length < 2) { setOrderOptions([]); return; }
     try {
-      const res = await ordersApi.list({ status: 'SCHEDULED', limit: 20 });
-      const filtered = (res.data || []).filter((o: any) =>
-        o.accession_number?.toLowerCase().includes(value.toLowerCase()) ||
-        o.patient_name?.toLowerCase().includes(value.toLowerCase())
-      );
+      const res = await ordersApi.list({ search: value, limit: 50 });
+      const attachableStatuses = ['NEW', 'SCHEDULED', 'ARRIVED', 'IN_PROGRESS', 'ACQUIRED'];
+      const filtered = (res.data || []).filter((o: any) => attachableStatuses.includes(o.status));
       setOrderOptions(filtered.map((o: any) => ({
         value: o.id,
         label: `${o.accession_number} — ${o.patient_name || '—'} (${o.status})`,
@@ -207,6 +206,18 @@ export const WorklistPage: React.FC = () => {
         }
         if (record.status === 'TO_REPORT') {
           actions.push(<Button key="report" size="small" type="primary" icon={<FileAddOutlined />} onClick={() => navigate(`/reports?order_id=${record.id}`)}>Написать заключение</Button>);
+        }
+        if (['ACQUIRED', 'TO_REPORT', 'REPORTING', 'SIGNED', 'ISSUED'].includes(record.status)) {
+          actions.push(
+            <Button
+              key="viewer"
+              size="small"
+              icon={<EyeOutlined />}
+              onClick={() => navigate(`/viewer/${record.id}`)}
+            >
+              Снимки
+            </Button>
+          );
         }
         return <Space size="small">{actions}</Space>;
       },
@@ -334,6 +345,7 @@ export const WorklistPage: React.FC = () => {
           </Form.Item>
         </Form>
       </Modal>
+
     </div>
   );
 };

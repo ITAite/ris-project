@@ -1,6 +1,7 @@
 import httpx
 from uuid import UUID
 from datetime import datetime
+from urllib.parse import quote
 from app.core.config import get_settings
 
 settings = get_settings()
@@ -152,11 +153,10 @@ class OrthancAdapter:
         study_instance_uid: str,
         orthanc_study_id: str | None = None,
     ) -> str:
-        """Ссылка на Stone Web Viewer (параметр study — внутренний ID Orthanc)."""
-        study_id = orthanc_study_id or await self.resolve_orthanc_study_id(study_instance_uid)
-        if not study_id:
+        """Ссылка на Stone Web Viewer (параметр study — StudyInstanceUID)."""
+        if not orthanc_study_id and not await self.resolve_orthanc_study_id(study_instance_uid):
             raise ValueError(f"Study not found in Orthanc: {study_instance_uid}")
-        return f"{self.external_url}/stone-webviewer/index.html?study={study_id}"
+        return f"{self.external_url}/stone-webviewer/index.html?study={quote(study_instance_uid)}"
 
     async def list_new_studies(self, since: datetime) -> list[dict]:
         """Для поллинга — список студий новее since.

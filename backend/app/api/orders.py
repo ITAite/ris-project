@@ -52,6 +52,7 @@ def _order_to_response(order: Order) -> OrderResponse:
 async def list_orders(
     status: OrderStatus = Query(None),
     patient_id: UUID = Query(None),
+    search: str = Query(None),
     page: int = Query(1, ge=1),
     limit: int = Query(20, ge=1, le=100),
     db: AsyncSession = Depends(get_db),
@@ -71,6 +72,24 @@ async def list_orders(
         query = query.where(Order.status == status)
     if patient_id:
         query = query.where(Order.patient_id == patient_id)
+    if search:
+        term = f"%{search.strip()}%"
+        query = query.join(Patient, Order.patient_id == Patient.id).where(
+            or_(
+                Order.accession_number.ilike(term),
+                Patient.iin.ilike(term),
+                Patient.last_name.ilike(term),
+                Patient.first_name.ilike(term),
+                Patient.middle_name.ilike(term),
+                func.concat(
+                    Patient.last_name,
+                    " ",
+                    Patient.first_name,
+                    " ",
+                    func.coalesce(Patient.middle_name, ""),
+                ).ilike(term),
+            )
+        )
 
     query = query.offset((page - 1) * limit).limit(limit)
     result = await db.execute(query)

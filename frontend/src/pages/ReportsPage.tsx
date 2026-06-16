@@ -10,8 +10,9 @@ import {
   WarningOutlined, InfoCircleOutlined,
 } from '@ant-design/icons';
 import { useTranslation } from 'react-i18next';
-import { reportsApi, refsApi, ordersApi, dicomApi } from '../api/client';
+import { reportsApi, refsApi, ordersApi } from '../api/client';
 import { useAuthStore } from '../stores/authStore';
+import { DicomViewer } from '../components/dicom/DicomViewer';
 
 const { Title, Text } = Typography;
 const { TextArea } = Input;
@@ -30,10 +31,10 @@ export const ReportsPage: React.FC = () => {
   const [loading, setLoading] = useState(false);
   const [editModal, setEditModal] = useState<{ open: boolean; report: any }>({ open: false, report: null });
   const [orderInfo, setOrderInfo] = useState<any>(null);
-  const [viewerState, setViewerState] = useState<{ url: string | null; loading: boolean; error: string | null }>({ url: null, loading: false, error: null });
   const [selectedTemplateId, setSelectedTemplateId] = useState<string | null>(null);
   const [icd10, setIcd10] = useState<any[]>([]);
   const [form] = Form.useForm();
+  const currentOrderId = Form.useWatch('order_id', form);
   const { user } = useAuthStore();
 
   const fetchReports = async () => {
@@ -95,37 +96,10 @@ export const ReportsPage: React.FC = () => {
     }
   };
 
-  const fetchViewerUrl = async (orderId: string) => {
-    setViewerState({ url: null, loading: true, error: null });
-    try {
-      const studyRes = await ordersApi.getStudy(orderId);
-      const studyInstanceUid = studyRes.data?.study_instance_uid;
-      if (!studyInstanceUid) {
-        setViewerState({ url: null, loading: false, error: 'Снимки ещё не получены' });
-        return;
-      }
-      try {
-        const orthancStudyId = studyRes.data?.orthanc_study_id;
-        const viewerRes = await dicomApi.getViewerUrl(studyInstanceUid, orthancStudyId);
-        setViewerState({ url: viewerRes.data?.url || null, loading: false, error: null });
-      } catch (err: any) {
-        const detail = err.response?.data?.detail || 'Orthanc недоступен';
-        setViewerState({ url: null, loading: false, error: detail });
-      }
-    } catch (err: any) {
-      if (err.response?.status === 404) {
-        setViewerState({ url: null, loading: false, error: 'Снимки ещё не получены' });
-      } else {
-        setViewerState({ url: null, loading: false, error: 'Ошибка загрузки снимков' });
-      }
-    }
-  };
-
   const loadAllForOrder = async (orderId: string) => {
     if (!orderId) return;
     form.setFieldValue('order_id', orderId);
     loadOrderInfo(orderId);
-    fetchViewerUrl(orderId);
     loadTemplateForOrder(orderId);
   };
 
@@ -155,7 +129,6 @@ export const ReportsPage: React.FC = () => {
       setEditModal({ open: false, report: null });
       form.resetFields();
       setSelectedTemplateId(null);
-      setViewerState({ url: null, loading: false, error: null });
       setOrderInfo(null);
       fetchReports();
     } catch (error: any) {
@@ -267,7 +240,6 @@ export const ReportsPage: React.FC = () => {
   const openCreate = (prefilledOrderId?: string) => {
     form.resetFields();
     setSelectedTemplateId(null);
-    setViewerState({ url: null, loading: false, error: null });
     setOrderInfo(null);
     if (prefilledOrderId) {
       form.setFieldValue('order_id', prefilledOrderId);
@@ -301,7 +273,6 @@ export const ReportsPage: React.FC = () => {
     setEditModal({ open: false, report: null });
     form.resetFields();
     setSelectedTemplateId(null);
-    setViewerState({ url: null, loading: false, error: null });
     setOrderInfo(null);
   };
 
@@ -490,20 +461,7 @@ export const ReportsPage: React.FC = () => {
 
             {/* Центральная колонка — вьюер + описание */}
             <Col span={10} style={{ borderRight: '1px solid #f0f0f0', padding: 16 }}>
-              {viewerState.loading && <Spin tip="Загрузка вьюера..." style={{ display: 'block', margin: '8px 0' }} />}
-              {viewerState.error && <Alert message={viewerState.error} type="warning" showIcon style={{ marginBottom: 8 }} />}
-              {viewerState.url && (
-                <div style={{ marginBottom: 12 }}>
-                  <Text type="secondary" style={{ fontSize: 12, display: 'block', marginBottom: 4 }}>
-                    Stone Web Viewer · Orthanc
-                  </Text>
-                  <iframe
-                    src={viewerState.url}
-                    style={{ width: '100%', height: 280, border: '1px solid #f0f0f0', borderRadius: 4 }}
-                    title="DICOM Viewer"
-                  />
-                </div>
-              )}
+              <DicomViewer orderId={currentOrderId} height={360} />
               <Title level={5}>{t('reports.description')}</Title>
               <Form.Item name="description_text" label={t('reports.description')}>
                 <TextArea
