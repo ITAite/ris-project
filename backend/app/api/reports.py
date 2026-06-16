@@ -21,41 +21,6 @@ from app.services.ws_manager import ws_manager
 router = APIRouter(prefix="/reports", tags=["Reports"])
 
 
-def _report_to_response(report: Report) -> dict:
-    patient_name = None
-    accession_number = None
-    order = report.order if hasattr(report, 'order') and report.order else None
-    if order:
-        accession_number = order.accession_number
-        if hasattr(order, 'patient') and order.patient:
-            patient_name = f"{order.patient.last_name} {order.patient.first_name}"
-    radiologist_name = None
-    if hasattr(report, 'radiologist') and report.radiologist:
-        radiologist_name = f"{report.radiologist.last_name} {report.radiologist.first_name}"
-    return {
-        "id": report.id,
-        "order_id": report.order_id,
-        "patient_name": patient_name,
-        "accession_number": accession_number,
-        "radiologist_id": report.radiologist_id,
-        "radiologist_name": radiologist_name,
-        "protocol_template_id": report.protocol_template_id,
-        "structured_fields": report.structured_fields,
-        "description_text": report.description_text,
-        "conclusion_text": report.conclusion_text,
-        "critical_finding": report.critical_finding,
-        "diagnosis_icd_codes": report.diagnosis_icd_codes,
-        "status": report.status,
-        "version": report.version,
-        "parent_report_id": report.parent_report_id,
-        "second_opinion_of_report_id": report.second_opinion_of_report_id,
-        "signed_at": report.signed_at,
-        "content_hash": report.content_hash,
-        "issued_at": report.issued_at,
-        "created_at": report.created_at,
-    }
-
-
 @router.get("", response_model=list[ReportResponse])
 async def list_reports(
     order_id: UUID = None,
@@ -80,7 +45,29 @@ async def list_reports(
     result = await db.execute(query)
     reports = result.scalars().all()
 
-    response = [_report_to_response(r) for r in reports]
+    response = []
+    for r in reports:
+        response.append(ReportResponse(
+            id=r.id,
+            order_id=r.order_id,
+            radiologist_id=r.radiologist_id,
+            radiologist_name=f"{r.radiologist.last_name} {r.radiologist.first_name}" if r.radiologist else None,
+            protocol_template_id=r.protocol_template_id,
+            structured_fields=r.structured_fields,
+            description_text=r.description_text,
+            conclusion_text=r.conclusion_text,
+            critical_finding=r.critical_finding,
+            diagnosis_icd_codes=r.diagnosis_icd_codes,
+            status=r.status,
+            version=r.version,
+            parent_report_id=r.parent_report_id,
+            second_opinion_of_report_id=r.second_opinion_of_report_id,
+            signed_at=r.signed_at,
+            content_hash=r.content_hash,
+            issued_at=r.issued_at,
+            created_at=r.created_at,
+        ))
+
     return response
 
 
@@ -129,7 +116,21 @@ async def create_report(
     db.add(audit)
     await db.flush()
 
-    return _report_to_response(report)
+    return ReportResponse(
+        id=report.id,
+        order_id=report.order_id,
+        radiologist_id=report.radiologist_id,
+        radiologist_name=f"{current_user.last_name} {current_user.first_name}",
+        protocol_template_id=report.protocol_template_id,
+        structured_fields=report.structured_fields,
+        description_text=report.description_text,
+        conclusion_text=report.conclusion_text,
+        critical_finding=report.critical_finding,
+        diagnosis_icd_codes=report.diagnosis_icd_codes,
+        status=report.status,
+        version=report.version,
+        created_at=report.created_at,
+    )
 
 
 @router.post("/{report_id}/new-version", response_model=ReportResponse)
@@ -192,7 +193,22 @@ async def new_report_version(
     db.add(audit)
     await db.flush()
 
-    return _report_to_response(new_report)
+    return ReportResponse(
+        id=new_report.id,
+        order_id=new_report.order_id,
+        radiologist_id=new_report.radiologist_id,
+        radiologist_name=f"{current_user.last_name} {current_user.first_name}",
+        protocol_template_id=new_report.protocol_template_id,
+        structured_fields=new_report.structured_fields,
+        description_text=new_report.description_text,
+        conclusion_text=new_report.conclusion_text,
+        critical_finding=new_report.critical_finding,
+        diagnosis_icd_codes=new_report.diagnosis_icd_codes,
+        status=new_report.status,
+        version=new_report.version,
+        parent_report_id=new_report.parent_report_id,
+        created_at=new_report.created_at,
+    )
 
 
 @router.put("/{report_id}", response_model=ReportResponse)
@@ -232,7 +248,21 @@ async def update_report(
     db.add(audit)
     await db.flush()
 
-    return _report_to_response(report)
+    return ReportResponse(
+        id=report.id,
+        order_id=report.order_id,
+        radiologist_id=report.radiologist_id,
+        radiologist_name=f"{current_user.last_name} {current_user.first_name}",
+        protocol_template_id=report.protocol_template_id,
+        structured_fields=report.structured_fields,
+        description_text=report.description_text,
+        conclusion_text=report.conclusion_text,
+        critical_finding=report.critical_finding,
+        diagnosis_icd_codes=report.diagnosis_icd_codes,
+        status=report.status,
+        version=report.version,
+        created_at=report.created_at,
+    )
 
 
 @router.post("/{report_id}/sign", response_model=ReportResponse)
@@ -285,7 +315,23 @@ async def sign_report(
     await db.flush()
     await db.refresh(report)
 
-    return _report_to_response(report)
+    return ReportResponse(
+        id=report.id,
+        order_id=report.order_id,
+        radiologist_id=report.radiologist_id,
+        radiologist_name=f"{current_user.last_name} {current_user.first_name}",
+        protocol_template_id=report.protocol_template_id,
+        structured_fields=report.structured_fields,
+        description_text=report.description_text,
+        conclusion_text=report.conclusion_text,
+        critical_finding=report.critical_finding,
+        diagnosis_icd_codes=report.diagnosis_icd_codes,
+        status=report.status,
+        version=report.version,
+        signed_at=report.signed_at,
+        content_hash=report.content_hash,
+        created_at=report.created_at,
+    )
 
 
 @router.post("/{report_id}/issue", response_model=ReportResponse)
@@ -361,7 +407,24 @@ async def issue_report(
     await db.flush()
     await db.refresh(report)
 
-    return _report_to_response(report)
+    return ReportResponse(
+        id=report.id,
+        order_id=report.order_id,
+        radiologist_id=report.radiologist_id,
+        radiologist_name=f"{current_user.last_name} {current_user.first_name}",
+        protocol_template_id=report.protocol_template_id,
+        structured_fields=report.structured_fields,
+        description_text=report.description_text,
+        conclusion_text=report.conclusion_text,
+        critical_finding=report.critical_finding,
+        diagnosis_icd_codes=report.diagnosis_icd_codes,
+        status=report.status,
+        version=report.version,
+        signed_at=report.signed_at,
+        content_hash=report.content_hash,
+        issued_at=report.issued_at,
+        created_at=report.created_at,
+    )
 
 
 @router.post("/{report_id}/second-opinion", response_model=ReportResponse)
@@ -415,7 +478,22 @@ async def create_second_opinion(
     db.add(audit)
     await db.flush()
 
-    return _report_to_response(new_report)
+    return ReportResponse(
+        id=new_report.id,
+        order_id=new_report.order_id,
+        radiologist_id=new_report.radiologist_id,
+        radiologist_name=f"{current_user.last_name} {current_user.first_name}",
+        protocol_template_id=new_report.protocol_template_id,
+        structured_fields=new_report.structured_fields,
+        description_text=new_report.description_text,
+        conclusion_text=new_report.conclusion_text,
+        critical_finding=new_report.critical_finding,
+        diagnosis_icd_codes=new_report.diagnosis_icd_codes,
+        status=new_report.status,
+        version=new_report.version,
+        second_opinion_of_report_id=new_report.second_opinion_of_report_id,
+        created_at=new_report.created_at,
+    )
 
 
 @router.get("/{report_id}/pdf")
