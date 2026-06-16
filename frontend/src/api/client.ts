@@ -87,7 +87,7 @@ export const refsApi = {
   deleteDevice: (id: string) => apiClient.delete(`/refs/devices/${id}`),
   icd10: (params?: { q?: string; chapter?: string; limit?: number }) =>
     apiClient.get('/refs/icd10', { params }),
-  protocolTemplates: (params?: { modality?: string }) =>
+  protocolTemplates: (params?: { modality?: string; service_id?: string }) =>
     apiClient.get('/refs/protocol-templates', { params }),
   createTemplate: (data: unknown) => apiClient.post('/refs/protocol-templates', data),
   updateTemplate: (id: string, data: unknown) => apiClient.put(`/refs/protocol-templates/${id}`, data),
