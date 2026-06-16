@@ -18,6 +18,7 @@ from app.services.audit import json_safe
 from app.services.pdf import generate_order_pdf
 from app.services.accession_number import generate_accession_number
 from app.services.status_machine import validate_status_transition, InvalidStatusTransition
+from app.services.orthanc_sync import resolve_study_for_order
 
 router = APIRouter(prefix="/orders", tags=["Orders"])
 
@@ -195,9 +196,8 @@ async def get_order_study(
     if not order:
         raise HTTPException(status_code=404, detail="Направление не найдено")
 
-    study_result = await db.execute(select(Study).where(Study.order_id == order_id))
-    study = study_result.scalar_one_or_none()
-    if not study:
+    study = await resolve_study_for_order(db, order)
+    if not study or not study.study_instance_uid:
         raise HTTPException(status_code=404, detail="Снимки ещё не получены")
 
     return {

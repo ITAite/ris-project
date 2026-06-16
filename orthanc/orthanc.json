@@ -21,8 +21,10 @@
   "PythonEnabled": true,
   "Plugins": [
     "/usr/share/orthanc/plugins-available/libStoneWebViewer.so",
-    "/usr/share/orthanc/plugins-available/libOrthancDicomWeb.so"
+    "/usr/share/orthanc/plugins-available/libOrthancDicomWeb.so",
+    "/usr/share/orthanc/plugins-available/libOrthancPython.so"
   ],
+  "PythonScript": "/scripts/notify_ris.py",
   "ExecuteLuaEnabled": true,
   "HttpVerbose": false,
   "DicomVerbose": false,

@@ -1,7 +1,7 @@
 import React, { useState, useCallback, useRef } from 'react';
 import {
   Card, Select, Button, Input, Checkbox, Space, Tag, Typography,
-  Row, Col, Modal, Form, Switch, Radio, message, Divider,
+  Row, Col, Modal, Form, Radio,
 } from 'antd';
 import {
   HolderOutlined, PlusOutlined, EditOutlined, DeleteOutlined,
@@ -39,15 +39,6 @@ function generateKey(label: string): string {
     .replace(/[^a-zа-яё0-9]+/g, '_')
     .replace(/^_|_$/g, '') || `field_${Date.now()}`;
 }
-
-const TYPE_PREVIEW: Record<string, React.ReactNode> = {
-  text: <Input placeholder="Короткий текст" disabled />,
-  textarea: <Input.TextArea rows={2} placeholder="Многострочный текст" disabled />,
-  number: <Input type="number" placeholder="123" disabled style={{ width: 120 }} />,
-  select: <Select placeholder="Выберите..." disabled style={{ width: 200 }} />,
-  checkbox: <Checkbox disabled>Отметить</Checkbox>,
-  radio: <Radio disabled>Выбрать</Radio>,
-};
 
 const TYPE_BADGE_COLORS: Record<string, string> = {
   text: 'default',

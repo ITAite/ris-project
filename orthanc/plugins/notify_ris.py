@@ -2,8 +2,9 @@ import json
 import urllib.request
 import urllib.error
 
+import orthanc
 
-ORTHANC_URL = "http://backend:8000"
+RIS_WEBHOOK_URL = "http://backend:8000/api/webhook/orthanc/stored"
 WEBHOOK_SECRET = "ris-orthanc-webhook-secret"
 
 
@@ -19,8 +20,10 @@ def OnStoredInstance(dicom, instanceId):
         patient_id = dicom.get("0010,0020", "")
 
         if not accession and not study_uid:
-            LogInfo("OnStoredInstance: no accession_number or study_uid, skipping")
+            orthanc.LogInfo("OnStoredInstance: no accession_number or study_uid, skipping")
             return
+
+        orthanc_study_id = orthanc.RestApiGet(f"/instances/{instanceId}/study").decode("utf-8").strip('"')
 
         payload = json.dumps({
             "study_instance_uid": study_uid,
@@ -30,11 +33,11 @@ def OnStoredInstance(dicom, instanceId):
             "modality": modality,
             "patient_name": patient_name,
             "patient_id": patient_id,
-            "orthanc_instance_id": instanceId,
+            "orthanc_instance_id": orthanc_study_id,
         }).encode("utf-8")
 
         req = urllib.request.Request(
-            f"{ORTHANC_URL}/api/webhook/orthanc/stored",
+            RIS_WEBHOOK_URL,
             data=payload,
             headers={
                 "Content-Type": "application/json",
@@ -44,9 +47,12 @@ def OnStoredInstance(dicom, instanceId):
         )
 
         resp = urllib.request.urlopen(req, timeout=10)
-        LogInfo(f"OnStoredInstance: notified RIS, status={resp.status}, instance={instanceId}")
+        orthanc.LogInfo(
+            f"OnStoredInstance: notified RIS, status={resp.status}, "
+            f"study={orthanc_study_id}, instance={instanceId}"
+        )
 
     except urllib.error.URLError as e:
-        LogWarning(f"OnStoredInstance: failed to notify RIS: {e}")
+        orthanc.LogWarning(f"OnStoredInstance: failed to notify RIS: {e}")
     except Exception as e:
-        LogWarning(f"OnStoredInstance: unexpected error: {e}")
+        orthanc.LogWarning(f"OnStoredInstance: unexpected error: {e}")

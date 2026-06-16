@@ -138,8 +138,10 @@ export const adminApi = {
 };
 
 export const dicomApi = {
-  getViewerUrl: (studyInstanceUid: string) =>
-    apiClient.get(`/dicom/viewer-url/${studyInstanceUid}`),
+  getViewerUrl: (studyInstanceUid: string, orthancStudyId?: string) =>
+    apiClient.get(`/dicom/viewer-url/${studyInstanceUid}`, {
+      params: orthancStudyId ? { orthanc_study_id: orthancStudyId } : undefined,
+    }),
 };
 
 export const notificationsApi = {

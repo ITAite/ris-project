@@ -105,7 +105,8 @@ export const ReportsPage: React.FC = () => {
         return;
       }
       try {
-        const viewerRes = await dicomApi.getViewerUrl(studyInstanceUid);
+        const orthancStudyId = studyRes.data?.orthanc_study_id;
+        const viewerRes = await dicomApi.getViewerUrl(studyInstanceUid, orthancStudyId);
         setViewerState({ url: viewerRes.data?.url || null, loading: false, error: null });
       } catch (err: any) {
         const detail = err.response?.data?.detail || 'Orthanc недоступен';

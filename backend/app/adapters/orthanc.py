@@ -84,8 +84,53 @@ class OrthancAdapter:
         resp.raise_for_status()
         return resp.json()
 
-    async def study_exists(self, study_instance_uid: str) -> bool:
-        """Проверить, что исследование с данным StudyInstanceUID есть в Orthanc."""
+    async def find_study_summary_by_accession(self, accession_number: str) -> dict | None:
+        """Найти исследование в Orthanc по Accession Number."""
+        resp = await self._request(
+            "POST",
+            "/tools/find",
+            json={
+                "Level": "Study",
+                "Query": {"AccessionNumber": accession_number},
+            },
+        )
+        resp.raise_for_status()
+        ids = resp.json()
+        if not ids:
+            return None
+        return await self.get_study_summary(ids[0])
+
+    async def get_study_summary(self, orthanc_study_id: str) -> dict:
+        """Метаданные исследования из Orthanc по внутреннему ID."""
+        resp = await self._request("GET", f"/studies/{orthanc_study_id}")
+        resp.raise_for_status()
+        data = resp.json()
+        main_tags = data.get("MainDicomTags", {})
+        patient_tags = data.get("PatientMainDicomTags", {})
+        return {
+            "orthanc_study_id": orthanc_study_id,
+            "study_instance_uid": main_tags.get("StudyInstanceUID", ""),
+            "accession_number": main_tags.get("AccessionNumber", "") or None,
+            "patient_name_dicom": patient_tags.get("PatientName", ""),
+            "patient_id_dicom": patient_tags.get("PatientID", ""),
+            "modality": main_tags.get("Modality", ""),
+        }
+
+    async def list_study_summaries(self) -> list[dict]:
+        """Список всех исследований в Orthanc с основными тегами."""
+        resp = await self._request("GET", "/studies")
+        resp.raise_for_status()
+        study_ids = resp.json()
+        summaries = []
+        for study_id in study_ids:
+            try:
+                summaries.append(await self.get_study_summary(study_id))
+            except Exception:
+                continue
+        return summaries
+
+    async def resolve_orthanc_study_id(self, study_instance_uid: str) -> str | None:
+        """Найти внутренний ID исследования в Orthanc по StudyInstanceUID."""
         resp = await self._request(
             "POST",
             "/tools/find",
@@ -95,11 +140,23 @@ class OrthancAdapter:
             },
         )
         resp.raise_for_status()
-        return len(resp.json()) > 0
+        ids = resp.json()
+        return ids[0] if ids else None
 
-    async def get_viewer_url(self, study_instance_uid: str) -> str:
-        """Ссылка на Stone Web Viewer для просмотра снимков (браузерный URL)."""
-        return f"{self.external_url}/stone-webviewer/index.html?study={study_instance_uid}"
+    async def study_exists(self, study_instance_uid: str) -> bool:
+        """Проверить, что исследование с данным StudyInstanceUID есть в Orthanc."""
+        return await self.resolve_orthanc_study_id(study_instance_uid) is not None
+
+    async def get_viewer_url(
+        self,
+        study_instance_uid: str,
+        orthanc_study_id: str | None = None,
+    ) -> str:
+        """Ссылка на Stone Web Viewer (параметр study — внутренний ID Orthanc)."""
+        study_id = orthanc_study_id or await self.resolve_orthanc_study_id(study_instance_uid)
+        if not study_id:
+            raise ValueError(f"Study not found in Orthanc: {study_instance_uid}")
+        return f"{self.external_url}/stone-webviewer/index.html?study={study_id}"
 
     async def list_new_studies(self, since: datetime) -> list[dict]:
         """Для поллинга — список студий новее since.

@@ -13,11 +13,16 @@ import { useWebSocket } from '../hooks/useWebSocket';
 const { Title } = Typography;
 
 const STATUS_MAP: Record<string, { label: string; color: string }> = {
+  NEW: { label: 'Новое', color: 'default' },
   SCHEDULED: { label: 'Запланировано', color: 'green' },
   ARRIVED: { label: 'Прибыл', color: 'cyan' },
   IN_PROGRESS: { label: 'В работе', color: 'orange' },
   ACQUIRED: { label: 'Снимки получены', color: 'purple' },
   TO_REPORT: { label: 'К описанию', color: 'volcano' },
+  REPORTING: { label: 'Описывается', color: 'gold' },
+  SIGNED: { label: 'Подписано', color: 'success' },
+  ISSUED: { label: 'Выдано', color: 'blue' },
+  CANCELLED: { label: 'Отменено', color: 'default' },
 };
 
 export const WorklistPage: React.FC = () => {
