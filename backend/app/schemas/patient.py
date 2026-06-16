@@ -42,6 +42,18 @@ class PatientBase(BaseModel):
             raise ValueError("ИИН не прошел проверку даты рождения")
         return v
 
+    @field_validator("phone")
+    @classmethod
+    def validate_phone(cls, v: str | None) -> str | None:
+        if not v:
+            return v
+        digits = re.sub(r"\D", "", v)
+        if len(digits) == 10:
+            digits = "7" + digits
+        if not re.match(r"^7\d{10}$", digits):
+            raise ValueError("Неверный формат телефона. Ожидается +7 XXX XXX XX XX")
+        return v
+
 
 class PatientCreate(PatientBase):
     pass
@@ -55,6 +67,18 @@ class PatientUpdate(BaseModel):
     email: str | None = None
     benefit_category: str | None = None
     notes: str | None = None
+
+    @field_validator("phone")
+    @classmethod
+    def validate_phone(cls, v: str | None) -> str | None:
+        if not v:
+            return v
+        digits = re.sub(r"\D", "", v)
+        if len(digits) == 10:
+            digits = "7" + digits
+        if not re.match(r"^7\d{10}$", digits):
+            raise ValueError("Неверный формат телефона. Ожидается +7 XXX XXX XX XX")
+        return v
 
 
 class PatientResponse(PatientBase):
