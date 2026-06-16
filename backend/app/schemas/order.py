@@ -1,6 +1,7 @@
 from uuid import UUID
 from datetime import datetime
 from pydantic import BaseModel, Field
+from app.models.order import OrderStatus
 
 
 class OrderCreate(BaseModel):
@@ -18,7 +19,7 @@ class OrderCreate(BaseModel):
 
 
 class OrderStatusUpdate(BaseModel):
-    status: str = Field(..., pattern="^(NEW|SCHEDULED|ARRIVED|IN_PROGRESS|ACQUIRED|TO_REPORT|REPORTING|SIGNED|ISSUED|CANCELLED)$")
+    status: OrderStatus
     reason: str | None = None
 
 
@@ -39,7 +40,7 @@ class OrderResponse(BaseModel):
     diagnosis_icd_name: str | None = None
     clinical_notes: str | None = None
     contrast_agent: bool
-    status: str
+    status: OrderStatus
     cancelled_reason: str | None = None
     created_at: datetime
     created_by: UUID | None = None

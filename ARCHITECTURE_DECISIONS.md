@@ -36,6 +36,13 @@
 - 10 статусов, строгие переходы
 - **CANCELLED разрешён только до IN_PROGRESS** (согласно ТЗ раздел 7)
 - Русские сообщения об ошибках (HTTP 422)
+- **Order.status вынесен в Python-перечисление `OrderStatus(str, Enum)` и реализован как нативный Postgres ENUM `order_status`**
+  - Миграция: `backend/alembic/versions/002_convert_order_status_to_enum.py`
+  - Создаёт тип `CREATE TYPE order_status AS ENUM (...)` и конвертирует `orders.status` из `VARCHAR(20)` в `order_status` с `USING status::order_status`
+  - Все строковые литералы статусов в backend заменены на `OrderStatus.XXX`
+  - `validate_status_transition`/`get_allowed_transitions`/`is_terminal_status` продолжают принимать строки и enum-значения
+  - Схемы `OrderStatusUpdate` и `OrderResponse` используют `status: OrderStatus` — Pydantic сериализует enum как строку в JSON
+  - Защита на уровне БД: Postgres сам отклоняет `INSERT/UPDATE orders.status = 'WRONG'`
 
 ### E. PDF-генерация (F2.5, F5.6) ✅
 - WeasyPrint + Jinja2 шаблоны

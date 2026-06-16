@@ -8,7 +8,7 @@ from app.core.database import get_db
 from app.auth.rbac import require_roles, Role, any_authenticated
 from app.schemas.auth import UserMe
 from app.schemas.order import OrderCreate, OrderResponse, OrderStatusUpdate
-from app.models.order import Order
+from app.models.order import Order, OrderStatus
 from app.models.patient import Patient
 from app.models.service import Service
 from app.models.study import Study
@@ -17,7 +17,7 @@ from app.models.audit_log import AuditLog
 from app.services.audit import json_safe
 from app.services.pdf import generate_order_pdf
 from app.services.accession_number import generate_accession_number
-from app.services.status_machine import validate_status_transition
+from app.services.status_machine import validate_status_transition, InvalidStatusTransition
 
 router = APIRouter(prefix="/orders", tags=["Orders"])
 
@@ -49,7 +49,7 @@ def _order_to_response(order: Order) -> OrderResponse:
 
 @router.get("", response_model=list[OrderResponse])
 async def list_orders(
-    status: str = Query(None),
+    status: OrderStatus = Query(None),
     patient_id: UUID = Query(None),
     page: int = Query(1, ge=1),
     limit: int = Query(20, ge=1, le=100),
@@ -112,7 +112,7 @@ async def create_order(
         diagnosis_icd_id=data.diagnosis_icd_id,
         clinical_notes=data.clinical_notes,
         contrast_agent=data.contrast_agent,
-        status="NEW",
+        status=OrderStatus.NEW,
         created_by=current_user.id,
     )
     db.add(order)
@@ -155,11 +155,15 @@ async def update_order_status(
     if not order:
         raise HTTPException(status_code=404, detail="Направление не найдено")
 
-    validate_status_transition(order.status, data.status)
+    try:
+        validate_status_transition(order.status, data.status)
+    except InvalidStatusTransition as e:
+        raise HTTPException(status_code=422, detail=str(e))
+
     old_status = order.status
     old_cancelled_reason = order.cancelled_reason
     order.status = data.status
-    if data.status == "CANCELLED" and data.reason:
+    if data.status == OrderStatus.CANCELLED and data.reason:
         order.cancelled_reason = data.reason
 
     await db.flush()

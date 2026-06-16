@@ -1,9 +1,23 @@
 import uuid
 from datetime import datetime
-from sqlalchemy import Column, String, DateTime, Text, Boolean, ForeignKey
+from enum import Enum
+from sqlalchemy import Column, String, DateTime, Text, Boolean, ForeignKey, Enum as SAEnum
 from sqlalchemy.dialects.postgresql import UUID
 from sqlalchemy.orm import relationship
 from app.core.database import Base
+
+
+class OrderStatus(str, Enum):
+    NEW = "NEW"
+    SCHEDULED = "SCHEDULED"
+    ARRIVED = "ARRIVED"
+    IN_PROGRESS = "IN_PROGRESS"
+    ACQUIRED = "ACQUIRED"
+    TO_REPORT = "TO_REPORT"
+    REPORTING = "REPORTING"
+    SIGNED = "SIGNED"
+    ISSUED = "ISSUED"
+    CANCELLED = "CANCELLED"
 
 
 class Order(Base):
@@ -23,7 +37,11 @@ class Order(Base):
     diagnosis_icd_id = Column(UUID(as_uuid=True), ForeignKey("diagnosis_icd.id"), nullable=True)
     clinical_notes = Column(Text)
     contrast_agent = Column(Boolean, default=False)
-    status = Column(String(20), nullable=False, default="NEW")
+    status = Column(
+        SAEnum(OrderStatus, name="order_status", native_enum=True),
+        nullable=False,
+        default=OrderStatus.NEW,
+    )
     cancelled_reason = Column(Text)
     created_at = Column(DateTime(timezone=True), default=datetime.utcnow)
     created_by = Column(UUID(as_uuid=True), ForeignKey("users.id"), nullable=True)
