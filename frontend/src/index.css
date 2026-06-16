@@ -251,3 +251,37 @@ code, .mono {
 [data-theme='dark'] .ant-empty-description {
   color: var(--c-text2);
 }
+
+/* Fix internal input colors in Select and DatePicker for dark theme */
+[data-theme='dark'] .ant-select-selection-search-input,
+[data-theme='dark'] .ant-picker-input > input,
+[data-theme='dark'] .ant-select-selection-overflow-item .ant-select-selection-item-content {
+  color: var(--c-text) !important;
+}
+
+[data-theme='dark'] .ant-select-arrow,
+[data-theme='dark'] .ant-picker-suffix {
+  color: var(--c-text2) !important;
+}
+
+[data-theme='dark'] .ant-modal-content,
+[data-theme='dark'] .ant-modal-header {
+  background: var(--c-surface) !important;
+}
+
+[data-theme='dark'] .ant-tabs-tab-btn {
+  color: var(--c-text2) !important;
+}
+
+[data-theme='dark'] .ant-tabs-tab-active .ant-tabs-tab-btn {
+  color: var(--c-accent) !important;
+}
+
+[data-theme='dark'] .priority-routine {
+  background: #21262d;
+  color: #8b949e;
+}
+
+[data-theme='dark'] .card-hover:hover {
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.4);
+}
