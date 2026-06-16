@@ -84,6 +84,19 @@ class OrthancAdapter:
         resp.raise_for_status()
         return resp.json()
 
+    async def study_exists(self, study_instance_uid: str) -> bool:
+        """Проверить, что исследование с данным StudyInstanceUID есть в Orthanc."""
+        resp = await self._request(
+            "POST",
+            "/tools/find",
+            json={
+                "Level": "Study",
+                "Query": {"StudyInstanceUID": study_instance_uid},
+            },
+        )
+        resp.raise_for_status()
+        return len(resp.json()) > 0
+
     async def get_viewer_url(self, study_instance_uid: str) -> str:
         """Ссылка на Stone Web Viewer для просмотра снимков (браузерный URL)."""
         return f"{self.external_url}/stone-webviewer/index.html?study={study_instance_uid}"

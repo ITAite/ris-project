@@ -120,6 +120,25 @@ async def test_get_viewer_url(adapter):
 
 
 @pytest.mark.asyncio
+async def test_study_exists_true(adapter):
+    def factory(method, url, kwargs):
+        assert url.endswith("/tools/find")
+        return MockResponse(200, ["orthanc-study-id"])
+
+    with patch("httpx.AsyncClient", return_value=MockAsyncClient(factory)):
+        assert await adapter.study_exists("1.2.3.4.5") is True
+
+
+@pytest.mark.asyncio
+async def test_study_exists_false(adapter):
+    def factory(method, url, kwargs):
+        return MockResponse(200, [])
+
+    with patch("httpx.AsyncClient", return_value=MockAsyncClient(factory)):
+        assert await adapter.study_exists("1.2.3.4.5") is False
+
+
+@pytest.mark.asyncio
 async def test_list_new_studies(adapter):
     def factory(method, url, kwargs):
         assert "/changes" in url
