@@ -243,6 +243,41 @@ code, .mono {
   transform: translateY(-1px);
 }
 
+.report-editor-grid {
+  display: grid;
+  grid-template-columns: 280px minmax(420px, 1fr) 360px;
+  gap: 12px;
+  align-items: start;
+}
+
+.report-editor-panel {
+  background: var(--c-surface);
+  border: 1px solid var(--c-border);
+  border-radius: 6px;
+  padding: 12px;
+  min-width: 0;
+}
+
+@media (max-width: 1280px) {
+  .report-editor-grid {
+    grid-template-columns: 260px minmax(420px, 1fr);
+  }
+
+  .report-editor-panel:last-child {
+    grid-column: 1 / -1;
+  }
+}
+
+@media (max-width: 900px) {
+  .report-editor-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .report-editor-panel:last-child {
+    grid-column: auto;
+  }
+}
+
 /* Dark theme specific overrides */
 [data-theme='dark'] .ant-table {
   color: var(--c-text);

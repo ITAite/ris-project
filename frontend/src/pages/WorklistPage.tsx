@@ -205,7 +205,7 @@ export const WorklistPage: React.FC = () => {
           actions.push(<Button key="qc" size="small" type="primary" icon={<CheckCircleOutlined />} onClick={() => handleAction(record.id, 'qc')}>QC</Button>);
         }
         if (record.status === 'TO_REPORT') {
-          actions.push(<Button key="report" size="small" type="primary" icon={<FileAddOutlined />} onClick={() => navigate(`/reports?order_id=${record.id}`)}>Написать заключение</Button>);
+          actions.push(<Button key="report" size="small" type="primary" icon={<FileAddOutlined />} onClick={() => navigate(`/reports/new?order_id=${record.id}`)}>Написать заключение</Button>);
         }
         if (['ACQUIRED', 'TO_REPORT', 'REPORTING', 'SIGNED', 'ISSUED'].includes(record.status)) {
           actions.push(
