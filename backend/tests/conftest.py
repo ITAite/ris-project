@@ -90,10 +90,10 @@ def test_db(db_transaction):
 async def test_org(test_db):
     """Create a test organization."""
     org = Organization(
-        name_ru="Тестовая организация",
-        name_kz="Тест ұйымы",
-        license_number="Лицензия МЗ РК № 12345",
-        address="г. Алматы, ул. Тестовая, 1",
+        name_ru="╨в╨╡╤Б╤В╨╛╨▓╨░╤П ╨╛╤А╨│╨░╨╜╨╕╨╖╨░╤Ж╨╕╤П",
+        name_kz="╨в╨╡╤Б╤В ╥▒╨╣╤Л╨╝╤Л",
+        license_number="╨Ы╨╕╤Ж╨╡╨╜╨╖╨╕╤П ╨Ь╨Ч ╨а╨Ъ тДЦ 12345",
+        address="╨│. ╨Р╨╗╨╝╨░╤В╤Л, ╤Г╨╗. ╨в╨╡╤Б╤В╨╛╨▓╨░╤П, 1",
         phone="+7 (727) 111-22-33",
     )
     test_db.add(org)
@@ -110,8 +110,8 @@ async def test_admin(test_db, test_org):
         login="testadmin",
         password_hash=hash_password("test123"),
         role="ADMIN",
-        last_name="Администратор",
-        first_name="Тест",
+        last_name="╨Р╨┤╨╝╨╕╨╜╨╕╤Б╤В╤А╨░╤В╨╛╤А",
+        first_name="╨в╨╡╤Б╤В",
         email="admin@test.kz",
         is_active=True,
     )
@@ -129,8 +129,8 @@ async def test_registrar(test_db, test_org):
         login="testregistrar",
         password_hash=hash_password("test123"),
         role="REGISTRAR",
-        last_name="Регистратор",
-        first_name="Тест",
+        last_name="╨а╨╡╨│╨╕╤Б╤В╤А╨░╤В╨╛╤А",
+        first_name="╨в╨╡╤Б╤В",
         email="registrar@test.kz",
         is_active=True,
     )

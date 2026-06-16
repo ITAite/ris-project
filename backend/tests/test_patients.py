@@ -13,7 +13,7 @@ def _make_valid_iin():
 @pytest.mark.asyncio
 async def test_create_patient_with_valid_iin(client, auth_headers):
     """Patient creation with a valid IIN should succeed (F1.2)."""
-    response = await client.post("/api/patients/", headers=auth_headers, json={
+    response = await client.post("/api/patients", headers=auth_headers, json={
         "iin": _make_valid_iin(),
         "last_name": "Тестов",
         "first_name": "Аудит",
@@ -32,7 +32,7 @@ async def test_create_patient_with_valid_iin(client, auth_headers):
 @pytest.mark.asyncio
 async def test_create_patient_with_invalid_iin_rejected(client, auth_headers):
     """Non-digit IIN should be rejected with 422 (F1.2)."""
-    response = await client.post("/api/patients/", headers=auth_headers, json={
+    response = await client.post("/api/patients", headers=auth_headers, json={
         "iin": "21020334506A",
         "last_name": "Тестов",
         "first_name": "Аудит",
@@ -48,7 +48,7 @@ async def test_create_patient_with_invalid_iin_rejected(client, auth_headers):
 @pytest.mark.asyncio
 async def test_create_patient_with_wrong_control_digit_rejected(client, auth_headers):
     """IIN with wrong control digit should be rejected (F1.2)."""
-    response = await client.post("/api/patients/", headers=auth_headers, json={
+    response = await client.post("/api/patients", headers=auth_headers, json={
         "iin": "210203345060",  # last digit should be 7
         "last_name": "Тестов",
         "first_name": "Аудит",

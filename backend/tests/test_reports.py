@@ -281,7 +281,7 @@ class TestRBACReferrer:
         )
 
         response = await client.get(
-            "/api/orders/",
+            "/api/orders",
             headers={"Authorization": f"Bearer {token}"},
         )
         assert response.status_code == 200
