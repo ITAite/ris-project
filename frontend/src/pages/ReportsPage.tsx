@@ -1,11 +1,12 @@
 import React, { useState, useEffect } from 'react';
+import { useSearchParams } from 'react-router-dom';
 import {
   Table, Button, Modal, Form, Input, Select, Tag, message,
-  Typography, Spin, Space, Row, Col, Divider, Alert, Tooltip, Checkbox, InputNumber,
+  Typography, Spin, Space, Row, Col, Divider, Alert, Tooltip, Checkbox, InputNumber, Descriptions,
 } from 'antd';
 import {
   MedicineBoxOutlined, FileTextOutlined, CheckCircleOutlined,
-  SendOutlined, EditOutlined, ReloadOutlined,
+  SendOutlined, EditOutlined, ReloadOutlined, PlusOutlined,
   WarningOutlined, InfoCircleOutlined,
 } from '@ant-design/icons';
 import { useTranslation } from 'react-i18next';
@@ -23,10 +24,12 @@ const STATUS_MAP: Record<string, { label: string; color: string }> = {
 
 export const ReportsPage: React.FC = () => {
   const { t } = useTranslation();
+  const [searchParams, setSearchParams] = useSearchParams();
   const [reports, setReports] = useState<any[]>([]);
   const [templates, setTemplates] = useState<any[]>([]);
   const [loading, setLoading] = useState(false);
   const [editModal, setEditModal] = useState<{ open: boolean; report: any }>({ open: false, report: null });
+  const [orderInfo, setOrderInfo] = useState<any>(null);
   const [viewerState, setViewerState] = useState<{ url: string | null; loading: boolean; error: string | null }>({ url: null, loading: false, error: null });
   const [selectedTemplateId, setSelectedTemplateId] = useState<string | null>(null);
   const [icd10, setIcd10] = useState<any[]>([]);
@@ -73,6 +76,16 @@ export const ReportsPage: React.FC = () => {
     }
   };
 
+  const loadOrderInfo = async (orderId: string) => {
+    try {
+      const res = await ordersApi.get(orderId);
+      setOrderInfo(res.data || null);
+    } catch (error) {
+      console.error('Failed to load order info:', error);
+      setOrderInfo(null);
+    }
+  };
+
   const fetchICD10 = async () => {
     try {
       const response = await refsApi.icd10({ limit: 100 });
@@ -92,7 +105,8 @@ export const ReportsPage: React.FC = () => {
         return;
       }
       try {
-        const viewerRes = await dicomApi.getViewerUrl(studyInstanceUid);
+        const orthancStudyId = studyRes.data?.orthanc_study_id;
+        const viewerRes = await dicomApi.getViewerUrl(studyInstanceUid, orthancStudyId);
         setViewerState({ url: viewerRes.data?.url || null, loading: false, error: null });
       } catch (err: any) {
         const detail = err.response?.data?.detail || 'Orthanc недоступен';
@@ -107,11 +121,27 @@ export const ReportsPage: React.FC = () => {
     }
   };
 
+  const loadAllForOrder = async (orderId: string) => {
+    if (!orderId) return;
+    form.setFieldValue('order_id', orderId);
+    loadOrderInfo(orderId);
+    fetchViewerUrl(orderId);
+    loadTemplateForOrder(orderId);
+  };
+
   useEffect(() => {
     fetchReports();
     fetchTemplates();
     fetchICD10();
   }, []);
+
+  useEffect(() => {
+    const orderId = searchParams.get('order_id');
+    if (orderId) {
+      openCreate(orderId);
+      setSearchParams({}, { replace: true });
+    }
+  }, [searchParams]);
 
   const handleSave = async (values: any) => {
     try {
@@ -126,6 +156,7 @@ export const ReportsPage: React.FC = () => {
       form.resetFields();
       setSelectedTemplateId(null);
       setViewerState({ url: null, loading: false, error: null });
+      setOrderInfo(null);
       fetchReports();
     } catch (error: any) {
       message.error(error.response?.data?.detail || t('common.error'));
@@ -233,6 +264,18 @@ export const ReportsPage: React.FC = () => {
     });
   };
 
+  const openCreate = (prefilledOrderId?: string) => {
+    form.resetFields();
+    setSelectedTemplateId(null);
+    setViewerState({ url: null, loading: false, error: null });
+    setOrderInfo(null);
+    if (prefilledOrderId) {
+      form.setFieldValue('order_id', prefilledOrderId);
+      loadAllForOrder(prefilledOrderId);
+    }
+    setEditModal({ open: true, report: null });
+  };
+
   const openEdit = (report: any) => {
     form.setFieldsValue({
       order_id: report.order_id,
@@ -249,10 +292,17 @@ export const ReportsPage: React.FC = () => {
       form.setFieldValue(['structured_fields'], undefined);
     }
     if (report.order_id) {
-      fetchViewerUrl(report.order_id);
-      loadTemplateForOrder(report.order_id);
+      loadAllForOrder(report.order_id);
     }
     setEditModal({ open: true, report });
+  };
+
+  const closeModal = () => {
+    setEditModal({ open: false, report: null });
+    form.resetFields();
+    setSelectedTemplateId(null);
+    setViewerState({ url: null, loading: false, error: null });
+    setOrderInfo(null);
   };
 
   const columns = [
@@ -358,9 +408,14 @@ export const ReportsPage: React.FC = () => {
           </Title>
         </Col>
         <Col>
-          <Button icon={<ReloadOutlined />} onClick={fetchReports} loading={loading}>
-            {t('common.refresh')}
-          </Button>
+          <Space>
+            <Button type="primary" icon={<PlusOutlined />} onClick={() => openCreate()}>
+              {t('reports.create')}
+            </Button>
+            <Button icon={<ReloadOutlined />} onClick={fetchReports} loading={loading}>
+              {t('common.refresh')}
+            </Button>
+          </Space>
         </Col>
       </Row>
 
@@ -385,26 +440,33 @@ export const ReportsPage: React.FC = () => {
       <Modal
         title={editModal.report ? t('common.edit') + ' заключения' : t('reports.create')}
         open={editModal.open}
-        onCancel={() => {
-          setEditModal({ open: false, report: null });
-          form.resetFields();
-          setSelectedTemplateId(null);
-          setViewerState({ url: null, loading: false, error: null });
-        }}
+        onCancel={closeModal}
         onOk={() => form.submit()}
         width={1200}
-        styles={{ body: { padding: 0 } }}
+        styles={{ body: { maxHeight: 'calc(100vh - 200px)', overflowY: 'auto', padding: 0 } }}
       >
         <Form form={form} layout="vertical" onFinish={handleSave}>
           <Row gutter={0}>
             {/* Левая колонка — данные исследования */}
             <Col span={6} style={{ borderRight: '1px solid #f0f0f0', padding: 16 }}>
               <Title level={5}>{t('orders.title')}</Title>
-              <Form.Item name="order_id" label={t('orders.accessionNumber')} rules={[{ required: true }]}>
-                <Input placeholder="ID направления" disabled={!!editModal.report}
+              {orderInfo ? (
+                <Descriptions column={1} size="small" style={{ marginBottom: 12 }}>
+                  <Descriptions.Item label="Пациент">{orderInfo.patient_name || '—'}</Descriptions.Item>
+                  <Descriptions.Item label="AN">{orderInfo.accession_number || '—'}</Descriptions.Item>
+                  <Descriptions.Item label="Услуга">{orderInfo.service_name || '—'}</Descriptions.Item>
+                  <Descriptions.Item label="Модальность">{orderInfo.modality || '—'}</Descriptions.Item>
+                  <Descriptions.Item label="Приоритет">{orderInfo.priority || '—'}</Descriptions.Item>
+                  <Descriptions.Item label="Финансирование">{orderInfo.financing_type || '—'}</Descriptions.Item>
+                </Descriptions>
+              ) : (
+                <Text type="secondary" style={{ display: 'block', marginBottom: 12 }}>Нет данных о направлении</Text>
+              )}
+              <Form.Item name="order_id" label="ID направления" rules={[{ required: true }]}>
+                <Input placeholder="ID направления" disabled={!!editModal.report || !!searchParams.get('order_id')}
                   onChange={(e) => {
                     if (e.target.value && !editModal.report) {
-                      loadTemplateForOrder(e.target.value);
+                      loadAllForOrder(e.target.value);
                     }
                   }} />
               </Form.Item>
@@ -432,9 +494,12 @@ export const ReportsPage: React.FC = () => {
               {viewerState.error && <Alert message={viewerState.error} type="warning" showIcon style={{ marginBottom: 8 }} />}
               {viewerState.url && (
                 <div style={{ marginBottom: 12 }}>
+                  <Text type="secondary" style={{ fontSize: 12, display: 'block', marginBottom: 4 }}>
+                    Stone Web Viewer · Orthanc
+                  </Text>
                   <iframe
                     src={viewerState.url}
-                    style={{ width: '100%', height: 400, border: '1px solid #f0f0f0', borderRadius: 4 }}
+                    style={{ width: '100%', height: 280, border: '1px solid #f0f0f0', borderRadius: 4 }}
                     title="DICOM Viewer"
                   />
                 </div>

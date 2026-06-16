@@ -114,9 +114,41 @@ async def test_get_study(adapter):
 
 @pytest.mark.asyncio
 async def test_get_viewer_url(adapter):
-    url = await adapter.get_viewer_url("1.2.3.4.5")
+    def factory(method, url, kwargs):
+        if url.endswith("/tools/find"):
+            return MockResponse(200, ["orthanc-study-id-abc"])
+        return MockResponse(404, {})
+
+    with patch("httpx.AsyncClient", return_value=MockAsyncClient(factory)):
+        url = await adapter.get_viewer_url("1.2.3.4.5")
+        assert "stone-webviewer" in url
+        assert "orthanc-study-id-abc" in url
+
+
+@pytest.mark.asyncio
+async def test_get_viewer_url_with_orthanc_id(adapter):
+    url = await adapter.get_viewer_url("1.2.3.4.5", orthanc_study_id="cached-orthanc-id")
     assert "stone-webviewer" in url
-    assert "1.2.3.4.5" in url
+    assert "cached-orthanc-id" in url
+
+
+@pytest.mark.asyncio
+async def test_study_exists_true(adapter):
+    def factory(method, url, kwargs):
+        assert url.endswith("/tools/find")
+        return MockResponse(200, ["orthanc-study-id"])
+
+    with patch("httpx.AsyncClient", return_value=MockAsyncClient(factory)):
+        assert await adapter.study_exists("1.2.3.4.5") is True
+
+
+@pytest.mark.asyncio
+async def test_study_exists_false(adapter):
+    def factory(method, url, kwargs):
+        return MockResponse(200, [])
+
+    with patch("httpx.AsyncClient", return_value=MockAsyncClient(factory)):
+        assert await adapter.study_exists("1.2.3.4.5") is False
 
 
 @pytest.mark.asyncio

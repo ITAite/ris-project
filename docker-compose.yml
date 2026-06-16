@@ -17,7 +17,7 @@ services:
       retries: 5
 
   orthanc:
-    image: jodogne/orthanc:1.12.3
+    image: orthancteam/orthanc:26.6.0
     container_name: ris-orthanc
     environment:
       ORTHANC__NAME: "RIS-Orthanc"
@@ -25,8 +25,7 @@ services:
       ORTHANC__DICOM_PORT: "4242"
       ORTHANC__HTTP_PORT: "8042"
       ORTHANC__REMOTE_ACCESS_ALLOWED: "true"
-      ORTHANC__AUTHENTICATION_ENABLED: "true"
-      ORTHANC__REGISTERED_USERS: '{"orthanc": "orthanc"}'
+      ORTHANC__AUTHENTICATION_ENABLED: "false"
       ORTHANC__DICOM_MODALITIES_IN_DATABASE: "true"
       ORTHANC__STABLE_AGE: "60"
     volumes:

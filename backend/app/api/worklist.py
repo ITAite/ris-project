@@ -9,10 +9,12 @@ from app.auth.rbac import technologist_only, any_authenticated, admin_only
 from app.schemas.auth import UserMe
 from app.schemas.order import OrderResponse
 from app.models.order import Order, OrderStatus
+from app.models.appointment import Appointment
 from app.models.study import Study
 from app.models.unmatched_study import UnmatchedStudy
 from app.models.audit_log import AuditLog
 from app.services.status_machine import validate_status_transition
+from app.services.orthanc_sync import sync_orthanc_studies
 from app.services.ws_manager import ws_manager
 
 router = APIRouter(prefix="/worklist", tags=["Worklist"])
@@ -34,20 +36,12 @@ async def get_worklist(
 ):
     query = select(Order).order_by(Order.created_at.desc())
 
-    if not status:
-        query = query.where(Order.status.in_([
-            OrderStatus.SCHEDULED,
-            OrderStatus.ARRIVED,
-            OrderStatus.IN_PROGRESS,
-            OrderStatus.ACQUIRED,
-            OrderStatus.TO_REPORT,
-        ]))
-    else:
+    if status:
         query = query.where(Order.status == status)
 
     if device_id:
-        query = query.join(Study, Order.id == Study.order_id, isouter=True).where(
-            Study.technologist_id == current_user.id
+        query = query.join(Appointment, Order.id == Appointment.order_id).where(
+            Appointment.device_id == device_id
         )
     if priority:
         query = query.where(Order.priority == priority)
@@ -93,6 +87,8 @@ async def get_unmatched_studies(
     current_user: UserMe = Depends(any_authenticated),
 ):
     """Несопоставленные студии — очередь для ручного сопоставления (ТЗ F4.5)."""
+    await sync_orthanc_studies(db)
+
     result = await db.execute(
         select(UnmatchedStudy)
         .where(UnmatchedStudy.resolved == "N")
