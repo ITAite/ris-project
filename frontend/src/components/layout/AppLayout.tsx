@@ -115,7 +115,6 @@ export const AppLayout: React.FC<AppLayoutProps> = ({ children }) => {
         trigger={null}
         collapsible
         collapsed={collapsed}
-        theme="dark"
         width={220}
         style={{
           background: 'var(--c-sidebar)',
