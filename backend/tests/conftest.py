@@ -1,11 +1,16 @@
 """
 Test configuration and fixtures for RIS MVP backend tests.
+
+Uses PostgreSQL test database with session-scoped tables and
+function-scoped transaction rollback for fast, isolated tests.
 """
 import asyncio
+import os
 import pytest
 import pytest_asyncio
 from httpx import AsyncClient, ASGITransport
 from sqlalchemy.ext.asyncio import create_async_engine, AsyncSession, async_sessionmaker
+from sqlalchemy.pool import NullPool
 
 from app.core.database import Base, get_db
 from app.main import app
@@ -15,13 +20,12 @@ from app.models.organization import Organization
 
 # Use PostgreSQL for testing (same server as app, separate database).
 # SQLite is incompatible with ARRAY/JSONB types used by Device.working_days etc.
-import os
 TEST_DATABASE_URL = os.environ.get(
     "TEST_DATABASE_URL",
     "postgresql+asyncpg://ris:ris@localhost:5432/ris_test"
 )
 
-test_engine = create_async_engine(TEST_DATABASE_URL, echo=False)
+test_engine = create_async_engine(TEST_DATABASE_URL, echo=False, poolclass=NullPool)
 TestSessionLocal = async_sessionmaker(
     test_engine,
     class_=AsyncSession,
@@ -38,30 +42,34 @@ def event_loop():
     loop.close()
 
 
-@pytest_asyncio.fixture(autouse=True)
+@pytest_asyncio.fixture(scope="session", autouse=True)
 async def setup_database():
-    """Create and drop all tables for each test."""
+    """Create all tables once per test session."""
     async with test_engine.begin() as conn:
         await conn.run_sync(Base.metadata.create_all)
     yield
-    async with test_engine.begin() as conn:
-        await conn.run_sync(Base.metadata.drop_all)
+    # Test database is disposable; no need to drop tables at session end
 
 
-async def override_get_db():
-    async with TestSessionLocal() as session:
-        try:
+@pytest_asyncio.fixture(autouse=True)
+async def db_transaction():
+    """
+    Run each test inside a transaction that rolls back at the end.
+    This keeps tables from setup_database clean and makes tests fast.
+    """
+    async with test_engine.connect() as conn:
+        session = AsyncSession(bind=conn, expire_on_commit=False)
+
+        async def override_get_db():
             yield session
-            await session.commit()
-        except Exception:
-            await session.rollback()
-            raise
-        finally:
-            await session.close()
 
+        app.dependency_overrides[get_db] = override_get_db
 
-# Override the dependency
-app.dependency_overrides[get_db] = override_get_db
+        yield session
+
+        await session.rollback()
+        await session.close()
+        app.dependency_overrides.clear()
 
 
 @pytest_asyncio.fixture
@@ -73,10 +81,9 @@ async def client():
 
 
 @pytest_asyncio.fixture
-async def test_db():
-    """Get a test database session."""
-    async with TestSessionLocal() as session:
-        yield session
+def test_db(db_transaction):
+    """Get the test database session for the current test."""
+    return db_transaction
 
 
 @pytest_asyncio.fixture
@@ -111,7 +118,6 @@ async def test_admin(test_db, test_org):
     test_db.add(user)
     await test_db.flush()
     await test_db.refresh(user)
-    await test_db.commit()
     return user
 
 
@@ -131,7 +137,6 @@ async def test_registrar(test_db, test_org):
     test_db.add(user)
     await test_db.flush()
     await test_db.refresh(user)
-    await test_db.commit()
     return user
 
 

@@ -78,8 +78,9 @@ class TestResolveUnmatchedStudy:
         test_db.add(org)
         await test_db.flush()
 
+        from datetime import date
         patient = Patient(iin="123456789012", last_name="Иванов", first_name="Иван",
-                          gender="M", birth_date="1990-01-01")
+                          gender="M", birth_date=date(1990, 1, 1))
         test_db.add(patient)
         await test_db.flush()
 

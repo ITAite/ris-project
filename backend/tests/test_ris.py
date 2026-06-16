@@ -17,10 +17,13 @@ class TestOrderStateMachine:
                 assert to_status in VALID_TRANSITIONS.get(from_status, set()), \
                     f"Transition {from_status} -> {to_status} should be valid"
 
-    def test_no_transitions_from_terminal(self):
-        for status in ["ISSUED", "CANCELLED"]:
-            assert VALID_TRANSITIONS[status] == set(), \
-                f"Terminal status {status} should have no transitions"
+    def test_no_transitions_from_cancelled(self):
+        assert VALID_TRANSITIONS["CANCELLED"] == set(), \
+            "Terminal status CANCELLED should have no transitions"
+
+    def test_issued_can_go_to_reporting_for_new_version(self):
+        assert "REPORTING" in VALID_TRANSITIONS["ISSUED"], \
+            "ISSUED should allow REPORTING for new report version"
 
     def test_cito_goes_to_scheduled(self):
         assert "SCHEDULED" in VALID_TRANSITIONS["NEW"]
@@ -72,7 +75,7 @@ class TestIINValidation:
                 remainder = sum2 % 11
             return remainder
 
-        valid_iin = "123456789017"
+        valid_iin = "210203345067"  # 1903-02-21, контрольная цифра 7
         checksum = calculate_iin_checksum(valid_iin)
         assert checksum == int(valid_iin[11])
 

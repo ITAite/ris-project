@@ -50,17 +50,14 @@ class TestValidTransitions:
     def test_to_report_to_reporting(self):
         validate_status_transition("TO_REPORT", "REPORTING")
 
-    def test_to_report_to_cancelled(self):
-        validate_status_transition("TO_REPORT", "CANCELLED")
-
     def test_reporting_to_signed(self):
         validate_status_transition("REPORTING", "SIGNED")
 
-    def test_reporting_to_cancelled(self):
-        validate_status_transition("REPORTING", "CANCELLED")
-
     def test_signed_to_issued(self):
         validate_status_transition("SIGNED", "ISSUED")
+
+    def test_issued_to_reporting_for_new_version(self):
+        validate_status_transition("ISSUED", "REPORTING")
 
     def test_same_status_idempotent(self):
         """Transition to same status should be allowed (idempotent)."""
@@ -113,6 +110,16 @@ class TestInvalidTransitions:
         with pytest.raises(InvalidStatusTransition):
             validate_status_transition("ISSUED", "CANCELLED")
 
+    def test_to_report_to_cancelled(self):
+        """Cannot cancel an order that is already to report."""
+        with pytest.raises(InvalidStatusTransition):
+            validate_status_transition("TO_REPORT", "CANCELLED")
+
+    def test_reporting_to_cancelled(self):
+        """Cannot cancel an order that is being reported."""
+        with pytest.raises(InvalidStatusTransition):
+            validate_status_transition("REPORTING", "CANCELLED")
+
 
 class TestHelperFunctions:
     """Test helper functions."""
@@ -126,7 +133,7 @@ class TestHelperFunctions:
     def test_get_allowed_transitions(self):
         assert "SCHEDULED" in get_allowed_transitions("NEW")
         assert "CANCELLED" in get_allowed_transitions("NEW")
-        assert get_allowed_transitions("ISSUED") == set()
+        assert get_allowed_transitions("ISSUED") == {"REPORTING"}
         assert get_allowed_transitions("CANCELLED") == set()
 
     def test_all_statuses_have_labels(self):
