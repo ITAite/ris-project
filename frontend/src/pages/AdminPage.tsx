@@ -1,7 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import {
   Card, Tabs, Table, Button, Input, Select, Tag, message,
-  Typography, Spin, Form, Modal, Switch, Row, Col, Space, Popconfirm, List,
+  Typography, Spin, Form, Modal, Switch, Row, Col, Space, Popconfirm, List, Badge,
 } from 'antd';
 import {
   SettingOutlined, PlusOutlined, KeyOutlined, HistoryOutlined, UserOutlined,
@@ -102,34 +102,34 @@ export const AdminPage: React.FC = () => {
   };
 
   const userColumns = [
-    { title: 'Login', dataIndex: 'login', key: 'login', width: 100, render: (v: string) => <code>{v}</code> },
-    { title: t('admin.role'), key: 'name', render: (_: any, r: any) => (
+    { title: 'Логин', dataIndex: 'login', key: 'login', width: 120, render: (v: string) => <code>{v}</code> },
+    { title: 'ФИО', key: 'name', render: (_: any, r: any) => (
       <Space><UserOutlined style={{ color: 'var(--c-accent)' }} /><span>{r.last_name} {r.first_name}</span></Space>
     )},
-    { title: t('admin.role'), dataIndex: 'role', key: 'role', width: 120, render: (v: string) => (
+    { title: t('admin.role'), dataIndex: 'role', key: 'role', width: 130, render: (v: string) => (
       <Tag color={(ROLE_MAP[v] || { color: 'default' }).color}>{(ROLE_MAP[v] || { label: v }).label}</Tag>
     )},
     { title: 'Email', dataIndex: 'email', key: 'email', ellipsis: true },
-    { title: '', key: 'actions', width: 160, render: (_: any, record: any) => (
+    { title: 'Действия', key: 'actions', width: 130, render: (_: any, record: any) => (
       <Space size="small">
         <Popconfirm title="Сбросить пароль?" onConfirm={() => setResetModal({ open: true, userId: record.id })}>
-          <Button type="text" size="small" icon={<KeyOutlined />} />
+          <Button type="text" size="small" icon={<KeyOutlined />} title="Сбросить пароль" />
         </Popconfirm>
-        <Button type="text" size="small" icon={<HistoryOutlined />}
+        <Button type="text" size="small" icon={<HistoryOutlined />} title="Журнал входов"
           onClick={() => fetchLoginHistory(record.id)} />
       </Space>
     )},
   ];
 
   const auditColumns = [
-    { title: 'Тип', dataIndex: 'entity_type', key: 'type', width: 100, render: (v: string) => <Tag>{v}</Tag> },
-    { title: 'Действие', dataIndex: 'action', key: 'action', width: 100, render: (v: string) => {
-      const colors: Record<string, string> = { CREATE: 'green', UPDATE: 'blue', LOGIN: 'cyan', SIGN: 'orange', ISSUE: 'purple', CANCEL: 'red' };
+    { title: 'Тип', dataIndex: 'entity_type', key: 'type', width: 110, render: (v: string) => <Tag>{v}</Tag> },
+    { title: 'Действие', dataIndex: 'action', key: 'action', width: 130, render: (v: string) => {
+      const colors: Record<string, string> = { CREATE: 'green', UPDATE: 'blue', LOGIN: 'cyan', LOGOUT: 'cyan', SIGN: 'orange', ISSUE: 'purple', CANCEL: 'red', QC: 'geekblue', STATUS_UPDATE: 'blue', CITO_NOTIFICATION: 'red', UNMATCHED_RESOLVED: 'gold' };
       return <Tag color={colors[v] || 'default'}>{v}</Tag>;
     }},
-    { title: 'Пользователь', dataIndex: 'user_id', key: 'user', width: 200, render: (v: string) => <code>{v}</code> },
-    { title: 'Время', dataIndex: 'timestamp', key: 'time', width: 160, render: (v: string) => v ? new Date(v).toLocaleString('ru-RU') : '-' },
-    { title: 'IP', dataIndex: 'ip_address', key: 'ip', width: 120 },
+    { title: 'Пользователь', dataIndex: 'user_id', key: 'user', width: 200, render: (v: string) => v ? <code style={{ fontSize: 10 }}>{v}</code> : '—' },
+    { title: 'Время', dataIndex: 'timestamp', key: 'time', width: 160, render: (v: string) => v ? new Date(v).toLocaleString('ru-RU') : '—' },
+    { title: 'IP', dataIndex: 'ip_address', key: 'ip', width: 130, render: (v: string) => v || '—' },
   ];
 
   const tabItems = [
@@ -222,9 +222,3 @@ export const AdminPage: React.FC = () => {
     </div>
   );
 };
-
-const Badge = ({ count, ...props }: any) => (
-  <span style={{ background: 'var(--c-accent)', color: '#fff', borderRadius: 10, padding: '0 6px', fontSize: 11, fontWeight: 600, marginLeft: 4 }} {...props}>
-    {count}
-  </span>
-);

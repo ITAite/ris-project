@@ -36,7 +36,7 @@ const ROLE_MENU_MAP: Record<string, string[]> = {
   TECHNOLOGIST: ['/dashboard', '/worklist'],
   RADIOLOGIST: ['/dashboard', '/reports', '/worklist'],
   HEAD: ['/dashboard', '/reports', '/worklist', '/admin', '/references'],
-  REFERRER: ['/dashboard', '/orders'],
+  REFERRER: ['/dashboard', '/patients', '/orders', '/reports'],
   ADMIN: ['/dashboard', '/patients', '/orders', '/schedule', '/worklist', '/reports', '/references', '/admin'],
 };
 

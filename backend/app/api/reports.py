@@ -14,6 +14,7 @@ from app.models.report import Report
 from app.models.order import Order, OrderStatus
 from app.models.audit_log import AuditLog
 from app.services.audit import json_safe
+from app.services.signature import get_signature_provider
 from app.services.status_machine import validate_status_transition
 from app.services.pdf import generate_report_pdf
 from app.services.ws_manager import ws_manager
@@ -281,12 +282,19 @@ async def sign_report(
     if current_user.role != "ADMIN" and current_user.id != report.radiologist_id:
         raise HTTPException(status_code=403, detail="Подписать может только автор заключения")
 
-    # Generate content hash (ЭЦП-ready: врач + timestamp + SHA-256)
-    content = f"{report.conclusion_text or ''}|{report.description_text or ''}|{datetime.utcnow().isoformat()}|{current_user.id}"
-    content_hash = hashlib.sha256(content.encode()).hexdigest()
+    # Generate content hash via SignatureProvider (ЭЦП-ready: врач + timestamp + SHA-256).
+    # MVP-реализация — SHA-256; замена на NCALayer/НУЦ РК не требует изменения бизнес-логики.
+    sign_timestamp = datetime.utcnow()
+    signature = get_signature_provider().sign({
+        "conclusion_text": report.conclusion_text,
+        "description_text": report.description_text,
+        "radiologist_id": current_user.id,
+        "timestamp": sign_timestamp,
+    })
+    content_hash = signature["content_hash"]
 
     report.status = "SIGNED"
-    report.signed_at = datetime.utcnow()
+    report.signed_at = sign_timestamp
     report.content_hash = content_hash
 
     # Update order status

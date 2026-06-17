@@ -5,7 +5,13 @@ from sqlalchemy import select, func
 from sqlalchemy.ext.asyncio import AsyncSession
 from pydantic import BaseModel
 from app.core.database import get_db
-from app.auth.rbac import technologist_only, any_authenticated, admin_only
+from app.auth.rbac import (
+    technologist_only,
+    any_authenticated,
+    admin_only,
+    require_roles,
+    Role,
+)
 from app.schemas.auth import UserMe
 from app.schemas.order import OrderResponse
 from app.models.order import Order, OrderStatus
@@ -204,8 +210,11 @@ async def resolve_unmatched_study(
 async def mark_arrived(
     order_id: UUID,
     db: AsyncSession = Depends(get_db),
-    current_user: UserMe = Depends(technologist_only),
+    current_user: UserMe = Depends(
+        require_roles([Role.TECHNOLOGIST.value, Role.REGISTRAR.value, Role.ADMIN.value])
+    ),
 ):
+    """Отметка прибытия пациента (ТЗ §7: SCHEDULED → ARRIVED — Регистратор / Лаборант)."""
     result = await db.execute(select(Order).where(Order.id == order_id))
     order = result.scalar_one_or_none()
     if not order:
@@ -214,8 +223,23 @@ async def mark_arrived(
     if order.status not in [OrderStatus.SCHEDULED, OrderStatus.NEW]:
         raise HTTPException(status_code=400, detail="Неверный статус для отметки прибытия")
 
+    old_status = order.status
     order.status = OrderStatus.ARRIVED
     await db.flush()
+
+    # Аудит-лог смены статуса (F7.3) — явная запись, как во всех эндпоинтах.
+    audit = AuditLog(
+        entity_type="Order",
+        entity_id=order.id,
+        action="STATUS_UPDATE",
+        user_id=current_user.id,
+        before_json={"status": old_status.value if hasattr(old_status, "value") else old_status},
+        after_json={"status": OrderStatus.ARRIVED.value},
+        timestamp=datetime.utcnow(),
+    )
+    db.add(audit)
+    await db.flush()
+
     await ws_manager.broadcast("worklist", {
         "type": "status_changed",
         "order_id": str(order.id),
@@ -231,6 +255,7 @@ async def mark_in_progress(
     db: AsyncSession = Depends(get_db),
     current_user: UserMe = Depends(technologist_only),
 ):
+    """Начало исследования (ТЗ §7: ARRIVED → IN_PROGRESS — Лаборант)."""
     result = await db.execute(select(Order).where(Order.id == order_id))
     order = result.scalar_one_or_none()
     if not order:
@@ -239,8 +264,22 @@ async def mark_in_progress(
     if order.status not in [OrderStatus.ARRIVED, OrderStatus.SCHEDULED]:
         raise HTTPException(status_code=400, detail="Неверный статус для начала исследования")
 
+    old_status = order.status
     order.status = OrderStatus.IN_PROGRESS
     await db.flush()
+
+    audit = AuditLog(
+        entity_type="Order",
+        entity_id=order.id,
+        action="STATUS_UPDATE",
+        user_id=current_user.id,
+        before_json={"status": old_status.value if hasattr(old_status, "value") else old_status},
+        after_json={"status": OrderStatus.IN_PROGRESS.value},
+        timestamp=datetime.utcnow(),
+    )
+    db.add(audit)
+    await db.flush()
+
     await ws_manager.broadcast("worklist", {
         "type": "status_changed",
         "order_id": str(order.id),
@@ -258,6 +297,7 @@ async def quality_control(
     db: AsyncSession = Depends(get_db),
     current_user: UserMe = Depends(technologist_only),
 ):
+    """Контроль качества снимков (ТЗ F4.6: ACCEPTED → TO_REPORT / RETAKE → IN_PROGRESS)."""
     result = await db.execute(select(Order).where(Order.id == order_id))
     order = result.scalar_one_or_none()
     if not order:
@@ -278,12 +318,30 @@ async def quality_control(
         "technologist_id": str(current_user.id),
     })
 
+    old_status = order.status
     if status == "ACCEPTED":
         order.status = OrderStatus.TO_REPORT
     elif status == "RETAKE":
         order.status = OrderStatus.IN_PROGRESS
 
     await db.flush()
+
+    audit = AuditLog(
+        entity_type="Study",
+        entity_id=study.id,
+        action="QC",
+        user_id=current_user.id,
+        before_json={"order_status": old_status.value if hasattr(old_status, "value") else old_status},
+        after_json={
+            "order_status": order.status.value,
+            "qc_status": status,
+            "comment": comment,
+        },
+        timestamp=datetime.utcnow(),
+    )
+    db.add(audit)
+    await db.flush()
+
     await ws_manager.broadcast("worklist", {
         "type": "status_changed",
         "order_id": str(order.id),

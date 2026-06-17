@@ -320,10 +320,10 @@ export const ReportsPage: React.FC = () => {
       render: (v: string) => <code>v{v}</code>,
     },
     {
-      title: t('common.filter'),
+      title: 'Статус',
       dataIndex: 'status',
       key: 'status',
-      width: 110,
+      width: 120,
       render: (v: string) => (
         <Tag color={(STATUS_MAP[v] || { color: 'default' }).color}>
           {(STATUS_MAP[v] || { label: v }).label}
@@ -331,9 +331,9 @@ export const ReportsPage: React.FC = () => {
       ),
     },
     {
-      title: t('common.edit'),
+      title: 'Действия',
       key: 'actions',
-      width: 250,
+      width: 280,
       render: (_: any, record: any) => (
         <Space size="small">
           {record.status === 'DRAFT' && (
@@ -356,7 +356,7 @@ export const ReportsPage: React.FC = () => {
               {t('reports.issue')}
             </Button>
           )}
-          {record.status === 'ISSUED' && (
+          {(['SIGNED', 'ISSUED'].includes(record.status)) && (user?.role === 'HEAD' || user?.role === 'ADMIN') && (
             <Button size="small" icon={<InfoCircleOutlined />} onClick={() => handleSecondOpinion(record.id)}>
               {t('reports.secondOpinion')}
             </Button>
@@ -454,7 +454,7 @@ export const ReportsPage: React.FC = () => {
                   <Divider />
                   <Text type="secondary">{t('reports.version')}: <code>v{editModal.report.version}</code></Text>
                   <br />
-                  <Text type="secondary">{t('common.filter')}: <Tag>{STATUS_MAP[editModal.report.status]?.label}</Tag></Text>
+                  <Text type="secondary">Статус: <Tag>{STATUS_MAP[editModal.report.status]?.label}</Tag></Text>
                 </div>
               )}
             </Col>

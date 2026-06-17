@@ -200,13 +200,17 @@
 ## 5. Известные ограничения (не блокируют MVP)
 
 1. **3-колоночный экран описания** — ✅ реализовано: динамическая форма по fields_schema + iframe Stone Viewer + CITO Badge в сайдбаре
-2. **Казахская локализация (kz.json)** — ТЗ: «казахский перевод — вне MVP»
-4. **Конфигурируемый формат AN** — формат YYMMDD-NNNNN; задел на конфигурацию через settings
-5. **Детальный отчёт по финансированию** — базовая разбивка есть; полный отчёт — Sprint 5
-6. **IIN duplicate detection UI** — API возвращает 409; UI показывает ошибку, но без ссылки на существующего пациента
-7. **ICD-10 автозаполнение в форме заключения** — API поиска есть, но UI использует tags-select без автозаполнения
-8. **Нагрузочный тест k6** — требует развёрнутого окружения
-9. **Инфраструктура pytest** — тесты не запускаются в Docker-контейнере, потому что `conftest.py` использует SQLite, а модель `Device` содержит PostgreSQL-специфичный тип `ARRAY`. Требуется перевод тестового окружения на PostgreSQL или замена `ARRAY` на JSONB/JSON. До устранения `pytest -v` завершается 100 errors.
+2. **Казахская локализация (kz.json)** — ТЗ: «казахский перевод — вне MVP» (150/224 ключей переведено — задел)
+3. **Конфигурируемый формат AN** — формат YYMMDD-NNNNN; задел на конфигурацию через settings
+4. **Детальный отчёт по финансированию** — базовая разбивка есть; полный отчёт — Sprint 5
+5. **IIN duplicate detection UI** — API возвращает 409; UI показывает ошибку, но без ссылки на существующего пациента
+6. **ICD-10 автозаполнение в форме заключения** — API поиска есть, но UI использует tags-select без автозаполнения
+7. **Нагрузочный тест k6** — требует развёрнутого окружения
+8. **`datetime.utcnow()` deprecated** — 50 вхождений в backend; не критично (DeprecationWarning), планируется массовый рефакторинг после пилота
+9. **Inline RBAC-проверки** в `reports.py` (3 места) — `current_user.role != "ADMIN" and current_user.id != report.radiologist_id`; работают корректно, но дублируют логику; рефакторинг в хелпер `require_owner_or_admin` после пилота
+10. **2FA (TOTP/SMS)** — ТЗ 10.1 «задел под 2FA»; архитектурно готов, реализация — после пилота при повышенных требованиях к безопасности
+
+> **УСТРАНЁНО в итерации 2026-06-17:** ранее п.9 «тесты не запускаются из-за SQLite vs ARRAY» — переведены на встроенный PostgreSQL через `pgserver`, теперь 121 тест проходит из коробки без Docker.
 
 ---
 
@@ -226,3 +230,166 @@ curl http://localhost:8000/health
 # Frontend: http://localhost:3000 (admin / admin123)
 # Orthanc: http://localhost:8042 (orthanc / orthanc)
 ```
+
+### 6.1. Локальный запуск без Docker (для разработки / тестов)
+
+```bash
+# Backend
+cd backend
+python3 -m venv venv
+source venv/bin/activate
+pip install -r requirements.txt
+pip install pgserver  # для встроенного PostgreSQL в тестах
+
+# Тесты (с встроенным PostgreSQL — pgserver установит и запустит сам)
+pytest tests/ -v
+
+# Smoke-тест API
+python scripts/smoke_test.py
+
+# Frontend
+cd ../frontend
+npm install
+npm run dev   # http://localhost:5173
+```
+
+---
+
+## 7. Доработки итерации 2026-06-17 (Super Z)
+
+### 7.1. P0 — RBAC mark_arrived для REGISTRAR (ТЗ §7)
+
+`POST /api/worklist/{order_id}/arrived` теперь доступен `REGISTRAR`, `TECHNOLOGIST`, `ADMIN` (ранее — только `TECHNOLOGIST`). По ТЗ §7 переход `SCHEDULED → ARRIVED` инициирует «Регистратор / Лаборант».
+
+Покрыто тестом `test_msp.py::TestMSPRBACEnforcement::test_registrar_can_mark_arrived`.
+
+### 7.2. P0 — Sidebar REFERRER (ТЗ F7.2)
+
+В `AppLayout.ROLE_MENU_MAP.REFERRER` добавлены `/patients` и `/reports` (ранее — только `/dashboard`, `/orders`). REFERRER видит только своих пациентов и свои заключения (фильтрация на бэкенде).
+
+### 7.3. P0 — Second Opinion для SIGNED (ТЗ §7)
+
+Кнопка «Второе мнение» в `ReportsPage.tsx` теперь показывается для `['SIGNED', 'ISSUED']` (ранее — только `ISSUED`) и только для ролей `HEAD` / `ADMIN`.
+
+### 7.4. P1 — Аудит-лог в worklist endpoints (F7.3)
+
+`mark_arrived`, `mark_in_progress`, `quality_control` теперь пишут явные записи в `audit_log` (ранее — только `resolve_unmatched_study`). Действия: `STATUS_UPDATE` (для статусов), `QC` (для контроля качества). Before/after содержат old/new status.
+
+### 7.5. P1 — SignatureProvider (ТЗ §8.2, PLAN Task 16)
+
+Создан `backend/app/services/signature.py`:
+- Абстрактный `SignatureProvider` (методы `sign()`, `verify()`).
+- `Sha256SignatureProvider` — MVP-реализация.
+- `NcalayerSignatureProvider` — заглушка с подробным описанием, что нужно для полноценной интеграции с NCALayer/НУЦ РК.
+- `get_signature_provider()` / `set_signature_provider()` — singleton с возможностью подмены.
+
+`reports.sign_report` переведён на использование `get_signature_provider().sign(payload)`.
+
+Покрыто 6 тестами в `test_msp.py::TestMSPSignatureProvider`.
+
+### 7.6. Infra — CRLF → LF
+
+Все 122 файла проекта (`.py`, `.tsx`, `.ts`, `.md`, `.json`, `.html`, `.yml`, `.yaml`) конвертированы из CRLF в LF. Ранее CRLF мешал diff/merge и работе Edit-инструментов.
+
+### 7.7. Infra — pytest с встроенным PostgreSQL
+
+`conftest.py` переписан на использование `pgserver` — встроенного PostgreSQL, который запускается автоматически под `/tmp/ris_pgtest_*` без прав root и без Docker. Это решает историческую проблему несовместимости моделей с `ARRAY`/`JSONB` и SQLite.
+
+Добавлен корневой `backend/conftest.py`, который гарантирует что `DATABASE_URL` переопределён до любого импорта `app.*` (в системе был глобальный `DATABASE_URL=file:/home/z/my-project/db/custom.db`, который ломал импорт).
+
+Исправлены mojibake-строки в fixtures `test_org`, `test_admin`, `test_registrar` (ранее UTF-8 был закодирован как Latin-1).
+
+### 7.8. Новые МСП-тесты (19 тестов)
+
+`backend/tests/test_msp.py` — модульно-системные тесты, проверяющие сквозные сценарии:
+
+| Класс | Что проверяет |
+|-------|---------------|
+| `TestMSPFullWorkflow` | Пациент → направление → SCHEDULED → ARRIVED → IN_PROGRESS → ACQUIRED → QC → TO_REPORT → DRAFT → SIGNED → ISSUED |
+| `TestMSPRBACEnforcement` | REFERRER не создаёт пациента, REGISTRAR не подписывает, TECHNOLOGIST не создаёт отчёты, REGISTRAR может отметить прибытие, без токена — 401/403 |
+| `TestMSPAuditLogIntegrity` | LOGIN, LOGOUT, CREATE Patient — все пишутся в audit_log |
+| `TestMSPSignatureProvider` | sign/verify, tamper detection, wrong algorithm, default provider, override |
+| `TestMSPCancellation` | Отмена без причины — 422, с причиной — 200 + сохранение, после IN_PROGRESS — 422 |
+| `TestMSPIINValidation` | Валидный ИИН принят, короткий/с буквами — 422, дубликат — 409 |
+| `TestMSPReportImmutability` | Подписанный отчёт reject'ит PUT (403) |
+| `TestMSPAccessionNumber` | Последовательная генерация 5 AN с реальными INSERT — все уникальны, формат YYMMDD-NNNNN |
+
+### 7.9. Smoke-тест API
+
+`backend/scripts/smoke_test.py` — отдельный скрипт, который:
+1. Поднимает встроенный PostgreSQL через `pgserver`.
+2. Создаёт схему БД и тестовые данные (org, admin, service, device, icd, template).
+3. Запускает FastAPI app через `httpx.ASGITransport`.
+4. Проходит 8 сценариев: health → login → me → refs → create patient → create order → status update → stats/audit.
+
+Все 8 сценариев проходят успешно.
+
+### 7.10. Документация
+
+- `docs/CODE_REVIEW.md` (новый) — отчёт о ревью кода.
+- `docs/IMPLEMENTATION.md` — обновлён.
+- `docs/PLAN.md` — обновлён статусы задач.
+- `README.md` — актуализирован.
+- `ARCHITECTURE_DECISIONS.md` — обновлены «Известные ограничения» (убран пункт про pytest/SQLite, добавлены пункты про datetime.utcnow и inline RBAC).
+
+---
+
+## 8. Итоговый статус
+
+| Метрика | Значение |
+|---------|----------|
+| Backend тесты | 121 passed, 6 skipped |
+| Frontend сборка | 0 TS-ошибок, 5.95s |
+| API smoke-тест | 8/8 сценариев passed |
+| Соответствие ТЗ | 38/41 ✅, 3/41 ⚠️ (частично — задел) |
+| Критические дефекты | 0 |
+| Известные ограничения | 10 (не блокируют пилот) |
+
+---
+
+## 9. Итерация 2026-06-17 (UI-ревью v2.1)
+
+### 9.1. Исправлено: невозможность войти в систему
+
+**Был критичный баг:** axios-интерцептор 401 делал `window.location.href = '/login'` для ВСЕХ эндпоинтов, включая `/auth/login`. В сочетании с `VITE_API_URL=http://localhost:8000` в `.env.local` (прямой URL недоступен в sandbox браузера) — вход был невозможен: показывалась «Network Error / Не удалось подключиться к серверу».
+
+**Решение:**
+- `client.ts`: интерцептор 401 теперь пропускает `/auth/login` (это нормальный ответ «неверный пароль», не причина для разлогина).
+- `.env.local` удалён, `.env` очищен. Используется относительный URL `/api` через прокси Vite (dev) или Nginx (prod).
+
+### 9.2. Исправлено: страница входа не поддерживала тёмную тему
+
+`LoginPage.tsx` переписан: добавлен переключатель темы (иконка солнце/луна в правом верхнем углу), фон карточки `var(--c-surface)` меняется с темой, обновлена демо-подсказка (`admin / test123` вместо несуществующего `admin123`).
+
+### 9.3. Исправлено: неправильное сообщение об ошибке ИИН
+
+`backend/app/schemas/patient.py::validate_iin()` — вместо «ИИН не прошел проверку даты рождения» теперь показывает конкретную причину: «должен содержать 12 цифр», «цифра века должна быть 1-6», «первые 6 цифр (DD.MM.YY) не являются корректной датой».
+
+### 9.4. Исправлено: непереведённые заголовки столбцов
+
+В таблицах Orders, Worklist, Reports, Dashboard, Admin заголовки показывались как «Фильтр» / «Редактировать» / «orders.status» / «Login» / «Email». Исправлено: «Статус», «Действия», «Логин», «ФИО», «Email». Добавлены i18n-ключи `orders.status` в `ru.json` и `kz.json`.
+
+### 9.5. Исправлено: сжатые столбцы
+
+Увеличены ширины столбцов в Orders, Worklist, Reports, Admin, References. Раньше «Модальность» переносилась как «Модально сть», теги обрезались.
+
+### 9.6. Добавлено: авто-заполнение даты рождения из ИИН
+
+В `PatientsPage.tsx` поле ИИН при вводе 12 цифр автоматически парсит DDMMYY + век и подставляет дату в DatePicker. Также добавлены tooltip с форматом, pattern «только цифры», и авто-удаление пробелов при вставке.
+
+### 9.7. Документация по UI-итерации
+
+- `docs/UI_REVIEW.md` (новый) — подробный отчёт: 46 скриншотов, 9 дефектов, методология через agent-browser + VLM.
+
+### 9.8. Финальные метрики
+
+| Метрика | Значение |
+|---------|----------|
+| Backend тесты | 121 passed, 6 skipped |
+| Frontend tsc --noEmit | 0 ошибок |
+| Frontend vite build | 6.16s |
+| API smoke-тест | 8/8 passed |
+| UI-сценариев проверено | 15+ (вход, создание пациента, навигация по 8 страницам, тёмная/светлая тема) |
+| Скриншотов | 46 |
+| Критических дефектов исправлено | 2 (невозможность входа, тёмная тема на странице входа) |
+| Важных дефектов исправлено | 4 (сообщения ИИН, переводы, ширины столбцов, авто-заполнение) |

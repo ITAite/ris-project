@@ -128,13 +128,14 @@ export const OrdersPage: React.FC = () => {
       title: 'AN',
       dataIndex: 'accession_number',
       key: 'an',
-      width: 120,
+      width: 130,
       render: (v: string) => <code style={{ fontSize: 11, fontWeight: 600 }}>{v}</code>,
     },
     {
       title: t('orders.patient'),
       dataIndex: 'patient_name',
       key: 'patient',
+      width: 220,
       render: (v: string, record: any) => (
         <div>
           <span style={{ fontWeight: 500 }}>{v}</span>
@@ -148,13 +149,14 @@ export const OrdersPage: React.FC = () => {
       dataIndex: 'diagnosis_icd_name',
       key: 'diagnosis',
       ellipsis: true,
+      width: 200,
       render: (v: string) => v || '—',
     },
     {
       title: t('orders.priority'),
       dataIndex: 'priority',
       key: 'priority',
-      width: 100,
+      width: 110,
       render: (v: string) => {
         const config: Record<string, { color: string; label: string }> = {
           CITO: { color: 'red', label: 'CITO' },
@@ -168,7 +170,7 @@ export const OrdersPage: React.FC = () => {
       title: t('orders.financingType'),
       dataIndex: 'financing_type',
       key: 'financing',
-      width: 100,
+      width: 120,
       render: (v: string) => {
         const labels: Record<string, string> = { GOMBP: 'ГОБМП', OSMS: 'ОСМС', PAID: 'Платно' };
         return <Tag>{labels[v] || v}</Tag>;
@@ -178,7 +180,7 @@ export const OrdersPage: React.FC = () => {
       title: t('orders.status'),
       dataIndex: 'status',
       key: 'status',
-      width: 120,
+      width: 140,
       render: (v: string) => (
         <span className={`status-badge status-${v.toLowerCase()}`}>
           {(STATUS_MAP[v] || { label: v }).label}
@@ -188,14 +190,14 @@ export const OrdersPage: React.FC = () => {
     {
       title: '',
       key: 'actions',
-      width: 140,
+      width: 100,
       render: (_: any, record: any) => (
         <Space size="small">
           <Button type="text" size="small" icon={<DownloadOutlined />}
             onClick={() => handleDownloadPdf(record.id)} title={t('orders.print')} />
           {['NEW', 'SCHEDULED'].includes(record.status) && (
             <Popconfirm title={t('orders.cancel') + '?'} onConfirm={() => setCancelModal({ open: true, orderId: record.id })}>
-              <Button type="text" size="small" icon={<StopOutlined />} danger />
+              <Button type="text" size="small" icon={<StopOutlined />} danger title={t('orders.cancel')} />
             </Popconfirm>
           )}
         </Space>

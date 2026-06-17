@@ -146,7 +146,7 @@ export const ReferencesPage: React.FC = () => {
   const serviceColumns = [
     { title: 'Код ГОБМП', dataIndex: 'code_gombp', key: 'code_gombp', width: 110 },
     { title: 'Наименование', dataIndex: 'name_ru', key: 'name', ellipsis: true },
-    { title: 'Модальность', dataIndex: 'modality', key: 'modality', width: 90, render: (v: string) => <Tag>{v}</Tag> },
+    { title: 'Модальность', dataIndex: 'modality', key: 'modality', width: 110, render: (v: string) => <Tag>{v}</Tag> },
     { title: 'ГОБМП (₸)', dataIndex: 'tariff_gombp', key: 'tg', width: 100, align: 'right' as const, render: (v: number) => v?.toLocaleString() },
     { title: 'ОСМС (₸)', dataIndex: 'tariff_osms', key: 'to', width: 100, align: 'right' as const, render: (v: number) => v?.toLocaleString() },
     { title: 'Платно (₸)', dataIndex: 'tariff_paid', key: 'tp', width: 100, align: 'right' as const, render: (v: number) => v?.toLocaleString() },
@@ -155,7 +155,7 @@ export const ReferencesPage: React.FC = () => {
 
   const deviceColumns = [
     { title: 'Название', dataIndex: 'name', key: 'name', ellipsis: true },
-    { title: 'Модальность', dataIndex: 'modality_type', key: 'modality', width: 90, render: (v: string) => <Tag color="blue">{v}</Tag> },
+    { title: 'Модальность', dataIndex: 'modality_type', key: 'modality', width: 110, render: (v: string) => <Tag color="blue">{v}</Tag> },
     { title: 'AET', dataIndex: 'ae_title', key: 'aet', width: 130, render: (v: string) => <code style={{ fontSize: 11 }}>{v}</code> },
     { title: 'Статус', dataIndex: 'status', key: 'status', width: 110, render: (v: string) => (
       <Tag color={v === 'ACTIVE' ? 'green' : v === 'MAINTENANCE' ? 'orange' : 'red'}>{v}</Tag>
@@ -170,7 +170,7 @@ export const ReferencesPage: React.FC = () => {
 
   const templateColumns = [
     { title: 'Наименование', dataIndex: 'name_ru', key: 'name', ellipsis: true },
-    { title: 'Модальность', dataIndex: 'modality', key: 'modality', width: 90, render: (v: string) => <Tag color="blue">{v}</Tag> },
+    { title: 'Модальность', dataIndex: 'modality', key: 'modality', width: 110, render: (v: string) => <Tag color="blue">{v}</Tag> },
     { title: 'Часть тела', dataIndex: 'body_part', key: 'body_part', width: 120 },
     { title: 'Поля', dataIndex: 'fields_schema', key: 'fields', width: 80, render: (v: any[]) => `${v?.length || 0}` },
     { title: '', key: 'actions', width: 60, render: (_: any, record: any) => (

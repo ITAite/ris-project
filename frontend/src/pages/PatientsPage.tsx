@@ -171,8 +171,45 @@ export const PatientsPage: React.FC = () => {
     <>
       <Row gutter={16}>
         <Col span={12}>
-          <Form.Item name="iin" label={t('patients.iin')} rules={[{ required: true, len: 12, message: '12 цифр' }]}>
-            <Input maxLength={12} placeholder="880312400215" />
+          <Form.Item
+            name="iin"
+            label={t('patients.iin')}
+            tooltip="ИИН РК: 12 цифр. Первые 6 — дата рождения в формате DDMMYY (например, 150388 для 15.03.1988)."
+            rules={[
+              { required: true, len: 12, message: 'ИИН должен содержать ровно 12 цифр' },
+              { pattern: /^\d{12}$/, message: 'ИИН должен содержать только цифры' },
+            ]}
+          >
+            <Input
+              maxLength={12}
+              placeholder="150388400215"
+              onChange={(e) => {
+                // Авто-форматирование: оставляем только цифры
+                const onlyDigits = e.target.value.replace(/\D/g, '').slice(0, 12);
+                if (onlyDigits !== e.target.value) {
+                  e.target.value = onlyDigits;
+                }
+                // Авто-заполнение даты рождения из ИИН
+                if (onlyDigits.length === 12) {
+                  const day = onlyDigits.slice(0, 2);
+                  const month = onlyDigits.slice(2, 4);
+                  const yearPrefix = onlyDigits.slice(4, 6);
+                  const century = onlyDigits[6];
+                  let year: number | null = null;
+                  if (century === '1' || century === '2') year = 1800 + parseInt(yearPrefix);
+                  else if (century === '3' || century === '4') year = 1900 + parseInt(yearPrefix);
+                  else if (century === '5' || century === '6') year = 2000 + parseInt(yearPrefix);
+                  if (year) {
+                    const d = parseInt(day), m = parseInt(month);
+                    if (d >= 1 && d <= 31 && m >= 1 && m <= 12) {
+                      const dateStr = `${day}.${month}.${year}`;
+                      // setFieldsValue сработает только если DatePicker зарегистрирован
+                      form.setFieldValue('birth_date', dayjs(dateStr, 'DD.MM.YYYY'));
+                    }
+                  }
+                }
+              }}
+            />
           </Form.Item>
         </Col>
         <Col span={12}>

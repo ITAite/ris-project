@@ -2,7 +2,10 @@ import axios from 'axios';
 import { useAuthStore } from '../stores/authStore';
 import { handleApiError } from './errorHandler';
 
-const API_BASE_URL = import.meta.env.VITE_API_URL || 'http://localhost:8000';
+// Если VITE_API_URL не задан — используем относительный URL '/api', чтобы
+// запросы шли через прокси Vite dev server (или Nginx в продакшене).
+// Это решает проблему CORS и sandbox-ограничений.
+const API_BASE_URL = import.meta.env.VITE_API_URL || '';
 
 export const apiClient = axios.create({
   baseURL: `${API_BASE_URL}/api`,
@@ -21,12 +24,25 @@ apiClient.interceptors.request.use(
 apiClient.interceptors.response.use(
   (response) => response,
   (error) => {
-    if (error.response?.status === 401) {
+    // Не делаем logout/редирект при 401 на эндпоинте /auth/login —
+    // это нормальный ответ "неверный логин или пароль".
+    const url = error.config?.url || '';
+    const isLoginEndpoint = url.includes('/auth/login');
+
+    if (error.response?.status === 401 && !isLoginEndpoint) {
       useAuthStore.getState().logout();
-      window.location.href = '/login';
+      // Редиректим на /login только если мы не на /login (избегаем зацикливания)
+      if (!window.location.pathname.startsWith('/login')) {
+        window.location.href = '/login';
+      }
       return Promise.reject(error);
     }
-    handleApiError(error);
+
+    // Для эндпоинта /auth/login показываем ошибку через handleApiError —
+    // это позволяет пользователю увидеть "Неверный логин или пароль" в Alert.
+    if (!isLoginEndpoint) {
+      handleApiError(error);
+    }
     return Promise.reject(error);
   }
 );

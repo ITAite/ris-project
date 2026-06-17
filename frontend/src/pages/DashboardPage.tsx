@@ -108,10 +108,10 @@ export const DashboardPage: React.FC = () => {
       },
     },
     {
-      title: t('common.filter'),
+      title: 'Статус',
       dataIndex: 'status',
       key: 'status',
-      width: 130,
+      width: 140,
       render: (v: string) => {
         const status = STATUS_MAP[v] || { label: v, color: 'default' };
         return <span className={`status-badge status-${v.toLowerCase()}`}>{status.label}</span>;

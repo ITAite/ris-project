@@ -64,6 +64,7 @@
     "referringPhysician": "Бағыттаушы",
     "diagnosis": "Алдын ала диагноз",
     "clinicalNotes": "Клиникалық мәліметтер",
+    "status": "Күй",
     "print": "Басып шығару",
     "cancel": "Болдыру",
     "cancelReason": "Болдыру себебі"

@@ -181,18 +181,18 @@ export const WorklistPage: React.FC = () => {
       },
     },
     {
-      title: t('common.filter'),
+      title: t('orders.status'),
       dataIndex: 'status',
       key: 'status',
-      width: 130,
+      width: 140,
       render: (v: string) => (
         <span className={`status-badge status-${v.toLowerCase()}`}>{(STATUS_MAP[v] || { label: v }).label}</span>
       ),
     },
     {
-      title: t('common.edit'),
+      title: 'Действия',
       key: 'actions',
-      width: 200,
+      width: 220,
       render: (_: any, record: any) => {
         const actions = [];
         if (record.status === 'SCHEDULED') {
@@ -250,7 +250,7 @@ export const WorklistPage: React.FC = () => {
       width: 80,
     },
     {
-      title: t('common.edit'),
+      title: 'Действия',
       key: 'actions',
       width: 120,
       render: (_: any, record: any) => (
