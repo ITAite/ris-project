@@ -61,6 +61,7 @@ export const ordersApi = {
 export const reportsApi = {
   list: (params?: { order_id?: string; status?: string }) =>
     apiClient.get('/reports', { params }),
+  get: (id: string) => apiClient.get(`/reports/${id}`),
   create: (data: unknown) => apiClient.post('/reports', data),
   update: (id: string, data: unknown) => apiClient.put(`/reports/${id}`, data),
   sign: (id: string) => apiClient.post(`/reports/${id}/sign`, {}),

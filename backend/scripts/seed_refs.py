@@ -12,6 +12,7 @@ import sys
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), ".."))
 
 from sqlalchemy.ext.asyncio import create_async_engine, AsyncSession, async_sessionmaker
+from sqlalchemy import select
 from app.core.config import get_settings
 from app.core.database import Base
 from app.models.organization import Organization
@@ -155,53 +156,148 @@ async def seed():
         else:
             print("Devices already loaded, skipping")
         
-        # 6. Seed protocol templates
-        result = await session.execute(ProtocolTemplate.__table__.select().limit(1))
-        if not result.fetchone():
-            templates_data = [
-                {
-                    "name_ru": "МРТ головного мозга — стандартный",
-                    "name_kz": "Бас миын МРТ — стандартты",
-                    "modality": "MR",
-                    "body_part": "Головной мозг",
-                    "fields_schema": [
-                        {"field_key": "gray_matter", "label_ru": "Серое вещество", "type": "select", "options": ["Норма", "Изменено", "Атрофия"]},
-                        {"field_key": "white_matter", "label_ru": "Белое вещество", "type": "select", "options": ["Норма", "Очаги демиелинизации", "Диффузные изменения", "Лейкоэнцефалопатия"]},
-                        {"field_key": "ventricles", "label_ru": "Желудочковая система", "type": "select", "options": ["Норма", "Расширена", "Сужена"]},
-                        {"field_key": "lesion_size", "label_ru": "Размер очагов (мм)", "type": "text", "unit": "мм"},
-                        {"field_key": "contrast_enhancement", "label_ru": "Контрастное накопление", "type": "select", "options": ["Нет", "Есть", "Без контраста"]},
-                    ],
-                },
-                {
-                    "name_ru": "КТ грудной клетки — стандартный",
-                    "name_kz": "Кеуде қуысы КТ — стандартты",
-                    "modality": "CT",
-                    "body_part": "Грудная клетка",
-                    "fields_schema": [
-                        {"field_key": "lungs", "label_ru": "Легкие", "type": "select", "options": ["Норма", "Инфильтрат", "Очаг", "Каверна"]},
-                        {"field_key": "pleura", "label_ru": "Плевра", "type": "select", "options": ["Норма", "Выпот", "Утолщение"]},
-                        {"field_key": "mediastinum", "label_ru": "Средостение", "type": "select", "options": ["Норма", "Расширено", "Узел"]},
-                    ],
-                },
-                {
-                    "name_ru": "Рентген легких — стандартный",
-                    "name_kz": "Өкпені рентгенге түсіру — стандартты",
-                    "modality": "CR",
-                    "body_part": "Легкие",
-                    "fields_schema": [
-                        {"field_key": "lung_fields", "label_ru": "Легочные поля", "type": "select", "options": ["Чистые", "Усилен легочный рисунок", "Инфильтрация"]},
-                        {"field_key": "roots", "label_ru": "Корни", "type": "select", "options": ["Норма", "Утолщены", "Деформированы"]},
-                        {"field_key": "pleura", "label_ru": "Плевра", "type": "select", "options": ["Норма", "Спайки", "Выпот"]},
-                    ],
-                },
-            ]
-            
-            for tmpl_data in templates_data:
-                tmpl = ProtocolTemplate(**tmpl_data)
-                session.add(tmpl)
-            
-            await session.flush()
-            print(f"Loaded {len(templates_data)} protocol templates")
+        # 6. Seed protocol templates. Add missing examples by name, even if DB already has custom templates.
+        services_result = await session.execute(select(Service))
+        services_by_code = {svc.code_gombp: svc for svc in services_result.scalars().all()}
+        templates_data = [
+            {
+                "name_ru": "КТ головного мозга — норма",
+                "name_kz": "Бас миының КТ — норма",
+                "modality": "CT",
+                "body_part": "Головной мозг",
+                "service_id": services_by_code.get("A06.20.001").id if services_by_code.get("A06.20.001") else None,
+                "fields_schema": [
+                    {"field_key": "brain_density", "label_ru": "Плотность вещества мозга", "type": "select", "options": ["Дифференцирована", "Снижена очагово", "Диффузно изменена"], "default": "Дифференцирована"},
+                    {"field_key": "hemorrhage", "label_ru": "Признаки кровоизлияния", "type": "select", "options": ["Нет", "Есть"], "default": "Нет"},
+                    {"field_key": "midline_shift", "label_ru": "Смещение срединных структур", "type": "select", "options": ["Нет", "Есть"], "default": "Нет"},
+                    {"field_key": "ventricles", "label_ru": "Желудочковая система", "type": "select", "options": ["Не расширена", "Расширена", "Асимметрична"], "default": "Не расширена"},
+                    {"field_key": "sinuses", "label_ru": "Околоносовые пазухи", "type": "select", "options": ["Пневматизация сохранена", "Утолщение слизистой", "Жидкость"], "default": "Пневматизация сохранена"},
+                ],
+                "description_template": "КТ головного мозга выполнена в аксиальной плоскости с мультипланарной реконструкцией. Срединные структуры не смещены. Очаговых изменений плотности вещества мозга не выявлено. Признаков внутричерепного кровоизлияния не определяется. Желудочковая система не расширена, симметрична. Субарахноидальные пространства без особенностей. Костно-деструктивных изменений в зоне сканирования не выявлено.",
+                "conclusion_template": "КТ-признаков острой внутричерепной патологии не выявлено.",
+            },
+            {
+                "name_ru": "КТ грудной клетки — норма",
+                "name_kz": "Кеуде қуысының КТ — норма",
+                "modality": "CT",
+                "body_part": "Грудная клетка",
+                "service_id": services_by_code.get("A06.20.002").id if services_by_code.get("A06.20.002") else None,
+                "fields_schema": [
+                    {"field_key": "lungs", "label_ru": "Легочная ткань", "type": "select", "options": ["Без очаговых и инфильтративных изменений", "Инфильтрация", "Очаги"], "default": "Без очаговых и инфильтративных изменений"},
+                    {"field_key": "pleura", "label_ru": "Плевральные полости", "type": "select", "options": ["Свободны", "Выпот справа", "Выпот слева", "Двусторонний выпот"], "default": "Свободны"},
+                    {"field_key": "mediastinum", "label_ru": "Средостение", "type": "select", "options": ["Не расширено", "Расширено", "Лимфоузлы увеличены"], "default": "Не расширено"},
+                    {"field_key": "heart", "label_ru": "Сердце", "type": "select", "options": ["Обычных размеров", "Увеличено"], "default": "Обычных размеров"},
+                ],
+                "description_template": "Легкие расправлены. Очаговых и инфильтративных изменений легочной ткани не выявлено. Бронхи прослеживаются, проходимы. Плевральные полости свободны. Средостение не смещено, не расширено. Внутригрудные лимфатические узлы не увеличены. Костные структуры без видимых деструктивных изменений.",
+                "conclusion_template": "КТ-признаков очаговой или инфильтративной патологии органов грудной клетки не выявлено.",
+            },
+            {
+                "name_ru": "МРТ головного мозга — норма",
+                "name_kz": "Бас миының МРТ — норма",
+                "modality": "MR",
+                "body_part": "Головной мозг",
+                "service_id": services_by_code.get("A06.20.010").id if services_by_code.get("A06.20.010") else None,
+                "fields_schema": [
+                    {"field_key": "gray_white", "label_ru": "Дифференциация серого/белого вещества", "type": "select", "options": ["Сохранена", "Нарушена"], "default": "Сохранена"},
+                    {"field_key": "focal_changes", "label_ru": "Очаговые изменения", "type": "select", "options": ["Не выявлены", "Единичные", "Множественные"], "default": "Не выявлены"},
+                    {"field_key": "ventricles", "label_ru": "Желудочковая система", "type": "select", "options": ["Не расширена", "Расширена"], "default": "Не расширена"},
+                    {"field_key": "sellar_region", "label_ru": "Селлярная область", "type": "select", "options": ["Без особенностей", "Изменена"], "default": "Без особенностей"},
+                ],
+                "description_template": "МР-исследование головного мозга выполнено в стандартных импульсных последовательностях. Срединные структуры не смещены. Дифференциация серого и белого вещества сохранена. Очаговых изменений МР-сигнала в веществе мозга не выявлено. Желудочковая система не расширена. Субарахноидальные пространства без выраженной асимметрии. Селлярная область без особенностей.",
+                "conclusion_template": "МР-признаков очаговой патологии головного мозга не выявлено.",
+            },
+            {
+                "name_ru": "Рентгенография ОГК — норма",
+                "name_kz": "Кеуде қуысы рентгенографиясы — норма",
+                "modality": "CR",
+                "body_part": "Легкие",
+                "service_id": services_by_code.get("A06.10.001").id if services_by_code.get("A06.10.001") else None,
+                "fields_schema": [
+                    {"field_key": "lung_fields", "label_ru": "Легочные поля", "type": "select", "options": ["Без очаговых и инфильтративных теней", "Инфильтрация", "Очаговые тени"], "default": "Без очаговых и инфильтративных теней"},
+                    {"field_key": "roots", "label_ru": "Корни легких", "type": "select", "options": ["Структурны", "Уплотнены", "Расширены"], "default": "Структурны"},
+                    {"field_key": "sinuses", "label_ru": "Плевральные синусы", "type": "select", "options": ["Свободны", "Спайки", "Выпот"], "default": "Свободны"},
+                    {"field_key": "heart_shadow", "label_ru": "Тень сердца", "type": "select", "options": ["Не расширена", "Расширена"], "default": "Не расширена"},
+                ],
+                "description_template": "Легочные поля без очаговых и инфильтративных теней. Легочный рисунок не усилен. Корни легких структурны, не расширены. Купола диафрагмы четкие. Плевральные синусы свободны. Тень сердца не расширена.",
+                "conclusion_template": "Рентгенологических признаков активной патологии органов грудной клетки не выявлено.",
+            },
+            {
+                "name_ru": "УЗИ органов брюшной полости — базовый",
+                "name_kz": "Іш қуысы ағзаларының УДЗ — базалық",
+                "modality": "US",
+                "body_part": "Брюшная полость",
+                "service_id": services_by_code.get("A06.21.001").id if services_by_code.get("A06.21.001") else None,
+                "fields_schema": [
+                    {"field_key": "liver", "label_ru": "Печень", "type": "select", "options": ["Не увеличена", "Увеличена", "Диффузные изменения"], "default": "Не увеличена"},
+                    {"field_key": "gallbladder", "label_ru": "Желчный пузырь", "type": "select", "options": ["Без особенностей", "Конкременты", "Деформация"], "default": "Без особенностей"},
+                    {"field_key": "pancreas", "label_ru": "Поджелудочная железа", "type": "select", "options": ["Без особенностей", "Диффузные изменения"], "default": "Без особенностей"},
+                    {"field_key": "free_fluid", "label_ru": "Свободная жидкость", "type": "select", "options": ["Не выявлена", "Выявлена"], "default": "Не выявлена"},
+                ],
+                "description_template": "Печень не увеличена, контуры ровные, эхоструктура однородная. Желчный пузырь обычной формы, стенка не утолщена, конкременты не визуализируются. Поджелудочная железа визуализируется, контуры ровные. Селезенка не увеличена. Свободная жидкость в брюшной полости не определяется.",
+                "conclusion_template": "УЗ-признаков выраженной патологии органов брюшной полости не выявлено.",
+            },
+            {
+                "name_ru": "МРТ поясничного отдела позвоночника — дегенеративные изменения",
+                "name_kz": "Бел омыртқасының МРТ — дегенеративті өзгерістер",
+                "modality": "MR",
+                "body_part": "Поясничный отдел позвоночника",
+                "service_id": services_by_code.get("A06.20.030").id if services_by_code.get("A06.20.030") else None,
+                "fields_schema": [
+                    {"field_key": "lordosis", "label_ru": "Поясничный лордоз", "type": "select", "options": ["Сохранён", "Сглажен", "Усилен"], "default": "Сохранён"},
+                    {"field_key": "disc_dehydration", "label_ru": "Дегидратация дисков", "type": "select", "options": ["Нет", "Умеренная", "Выраженная"], "default": "Умеренная"},
+                    {"field_key": "herniation_level", "label_ru": "Уровень протрузии/грыжи", "type": "text", "default": "L4-L5, L5-S1"},
+                    {"field_key": "canal_stenosis", "label_ru": "Стеноз позвоночного канала", "type": "select", "options": ["Нет", "Умеренный", "Выраженный"], "default": "Нет"},
+                    {"field_key": "root_compression", "label_ru": "Компрессия корешков", "type": "select", "options": ["Нет", "Справа", "Слева", "Двусторонняя"], "default": "Нет"},
+                ],
+                "description_template": "Поясничный лордоз сохранён. Высота тел позвонков сохранена, костно-деструктивных изменений не выявлено. Отмечаются признаки дегенеративно-дистрофических изменений межпозвонковых дисков с умеренным снижением интенсивности МР-сигнала на T2. На уровнях L4-L5, L5-S1 определяются циркулярные протрузии дисков без значимой компрессии дурального мешка. Позвоночный канал обычной ширины. Конус спинного мозга без особенностей.",
+                "conclusion_template": "МР-картина умеренных дегенеративно-дистрофических изменений поясничного отдела позвоночника. Протрузии дисков L4-L5, L5-S1 без значимого стеноза позвоночного канала.",
+            },
+            {
+                "name_ru": "МРТ коленного сустава — мениск",
+                "name_kz": "Тізе буынының МРТ — мениск",
+                "modality": "MR",
+                "body_part": "Коленный сустав",
+                "service_id": services_by_code.get("A06.20.040").id if services_by_code.get("A06.20.040") else None,
+                "fields_schema": [
+                    {"field_key": "medial_meniscus", "label_ru": "Медиальный мениск", "type": "select", "options": ["Без разрыва", "Дегенеративные изменения", "Разрыв заднего рога", "Разрыв тела"], "default": "Дегенеративные изменения"},
+                    {"field_key": "lateral_meniscus", "label_ru": "Латеральный мениск", "type": "select", "options": ["Без особенностей", "Дегенеративные изменения", "Разрыв"], "default": "Без особенностей"},
+                    {"field_key": "acl", "label_ru": "Передняя крестообразная связка", "type": "select", "options": ["Интактна", "Частичное повреждение", "Разрыв"], "default": "Интактна"},
+                    {"field_key": "cartilage", "label_ru": "Суставной хрящ", "type": "select", "options": ["Сохранён", "Хондромаляция I-II", "Хондромаляция III-IV"], "default": "Сохранён"},
+                    {"field_key": "effusion", "label_ru": "Выпот", "type": "select", "options": ["Нет", "Небольшой", "Умеренный"], "default": "Небольшой"},
+                ],
+                "description_template": "Конгруэнтность суставных поверхностей сохранена. Костно-травматических изменений не выявлено. В медиальном мениске определяются дегенеративные изменения без убедительных признаков дислоцированного фрагмента. Латеральный мениск без признаков разрыва. Передняя и задняя крестообразные связки прослеживаются, целостность сохранена. Коллатеральные связки без особенностей. В полости сустава небольшое количество жидкости.",
+                "conclusion_template": "МР-признаки дегенеративных изменений медиального мениска. Небольшой синовит. Данных за полный разрыв крестообразных связок не получено.",
+            },
+            {
+                "name_ru": "Маммография — BI-RADS 2",
+                "name_kz": "Маммография — BI-RADS 2",
+                "modality": "MG",
+                "body_part": "Молочные железы",
+                "service_id": services_by_code.get("A06.30.001").id if services_by_code.get("A06.30.001") else None,
+                "fields_schema": [
+                    {"field_key": "density", "label_ru": "Плотность ткани", "type": "select", "options": ["ACR A", "ACR B", "ACR C", "ACR D"], "default": "ACR B"},
+                    {"field_key": "masses", "label_ru": "Объёмные образования", "type": "select", "options": ["Не выявлены", "Доброкачественные", "Подозрительные"], "default": "Не выявлены"},
+                    {"field_key": "calcifications", "label_ru": "Кальцинаты", "type": "select", "options": ["Нет", "Доброкачественные", "Подозрительные"], "default": "Доброкачественные"},
+                    {"field_key": "birads", "label_ru": "BI-RADS", "type": "select", "options": ["1", "2", "3", "4", "5"], "default": "2"},
+                ],
+                "description_template": "Молочные железы представлены фиброзно-жировой тканью. Архитектоника ткани не нарушена. Узловых образований с подозрительными рентгенологическими признаками не выявлено. Определяются единичные доброкачественные кальцинаты. Кожа и сосково-ареолярные комплексы без особенностей. Подмышечные лимфатические узлы без патологических изменений.",
+                "conclusion_template": "Доброкачественные изменения молочных желез. BI-RADS 2. Плановый скрининговый контроль.",
+            },
+        ]
+
+        created_templates = 0
+        for tmpl_data in templates_data:
+            existing = await session.execute(
+                select(ProtocolTemplate).where(ProtocolTemplate.name_ru == tmpl_data["name_ru"])
+            )
+            if existing.scalar_one_or_none():
+                continue
+            session.add(ProtocolTemplate(**tmpl_data))
+            created_templates += 1
+
+        await session.flush()
+        if created_templates:
+            print(f"Loaded {created_templates} protocol templates")
         else:
             print("Protocol templates already loaded, skipping")
         

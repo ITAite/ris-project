@@ -20,6 +20,9 @@ class ReportSignRequest(BaseModel):
 class ReportResponse(BaseModel):
     id: UUID
     order_id: UUID
+    accession_number: str | None = None
+    patient_name: str | None = None
+    service_name: str | None = None
     radiologist_id: UUID | None = None
     radiologist_name: str | None = None
     protocol_template_id: UUID | None = None

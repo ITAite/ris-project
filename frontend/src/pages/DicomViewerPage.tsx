@@ -51,7 +51,7 @@ export const DicomViewerPage: React.FC = () => {
           <Button
             type="primary"
             icon={<FileTextOutlined />}
-            onClick={() => navigate(`/reports?order_id=${orderId}`)}
+            onClick={() => navigate(`/reports/new?order_id=${orderId}`)}
           >
             Описание
           </Button>

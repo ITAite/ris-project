@@ -50,6 +50,9 @@ async def list_reports(
         response.append(ReportResponse(
             id=r.id,
             order_id=r.order_id,
+            accession_number=r.order.accession_number if r.order else None,
+            patient_name=f"{r.order.patient.last_name} {r.order.patient.first_name}" if r.order and r.order.patient else None,
+            service_name=r.order.service.name_ru if r.order and r.order.service else None,
             radiologist_id=r.radiologist_id,
             radiologist_name=f"{r.radiologist.last_name} {r.radiologist.first_name}" if r.radiologist else None,
             protocol_template_id=r.protocol_template_id,
@@ -69,6 +72,48 @@ async def list_reports(
         ))
 
     return response
+
+
+@router.get("/{report_id}", response_model=ReportResponse)
+async def get_report(
+    report_id: UUID,
+    db: AsyncSession = Depends(get_db),
+    current_user: UserMe = Depends(any_authenticated),
+):
+    result = await db.execute(select(Report).where(Report.id == report_id))
+    report = result.scalar_one_or_none()
+    if not report:
+        raise HTTPException(status_code=404, detail="Заключение не найдено")
+
+    if current_user.role == "REFERRER":
+        order_result = await db.execute(select(Order).where(Order.id == report.order_id))
+        order = order_result.scalar_one_or_none()
+        if order and order.referring_physician_id not in (None, current_user.id):
+            raise HTTPException(status_code=403, detail="Нет доступа к заключению")
+
+    return ReportResponse(
+        id=report.id,
+        order_id=report.order_id,
+        accession_number=report.order.accession_number if report.order else None,
+        patient_name=f"{report.order.patient.last_name} {report.order.patient.first_name}" if report.order and report.order.patient else None,
+        service_name=report.order.service.name_ru if report.order and report.order.service else None,
+        radiologist_id=report.radiologist_id,
+        radiologist_name=f"{report.radiologist.last_name} {report.radiologist.first_name}" if report.radiologist else None,
+        protocol_template_id=report.protocol_template_id,
+        structured_fields=report.structured_fields,
+        description_text=report.description_text,
+        conclusion_text=report.conclusion_text,
+        critical_finding=report.critical_finding,
+        diagnosis_icd_codes=report.diagnosis_icd_codes,
+        status=report.status,
+        version=report.version,
+        parent_report_id=report.parent_report_id,
+        second_opinion_of_report_id=report.second_opinion_of_report_id,
+        signed_at=report.signed_at,
+        content_hash=report.content_hash,
+        issued_at=report.issued_at,
+        created_at=report.created_at,
+    )
 
 
 @router.post("", response_model=ReportResponse)
