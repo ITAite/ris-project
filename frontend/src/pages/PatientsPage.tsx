@@ -1,6 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import {
-  Card, Table, Input, Button, Modal, Form, Select, DatePicker,
+  Card, Table, Input, Button, Modal, Form, FormInstance, Select, DatePicker,
   message, Space, Tag, Typography, Row, Col, Spin, Drawer, Descriptions, List,
 } from 'antd';
 import {
@@ -167,28 +167,78 @@ export const PatientsPage: React.FC = () => {
     },
   ];
 
-  const patientFormFields = (
+  const renderPatientFormFields = (patientForm: FormInstance) => (
     <>
       <Row gutter={16}>
         <Col span={12}>
-          <Form.Item name="iin" label={t('patients.iin')} rules={[{ required: true, len: 12, message: '12 цифр' }]}>
-            <Input maxLength={12} placeholder="880312400215" />
+          <Form.Item
+            name="iin"
+            label={t('patients.iin')}
+            rules={[
+              { required: true, message: 'Введите ИИН' },
+              { len: 12, message: 'ИИН должен содержать 12 цифр' },
+              { pattern: /^\d{12}$/, message: 'ИИН должен содержать только цифры' },
+              {
+                validator: (_, value) => {
+                  if (!value || value.length < 12) return Promise.resolve();
+                  const birthDate = patientForm.getFieldValue('birth_date');
+                  if (!birthDate) return Promise.resolve();
+                  const day = value.substring(0, 2);
+                  const month = value.substring(2, 4);
+                  const year = value.substring(4, 6);
+                  const iinDate = `${day}.${month}.${year}`;
+                  const bd = birthDate.format('DD.MM.YY');
+                  if (iinDate !== bd) {
+                    return Promise.reject(
+                      `Дата рождения не соответствует ИИН (ИИН: ${day}.${month}.${year})`
+                    );
+                  }
+                  return Promise.resolve();
+                },
+              },
+            ]}
+          >
+            <Input
+              maxLength={12}
+              placeholder="880312400215"
+              onChange={() => patientForm.validateFields(['birth_date', 'iin'])}
+            />
           </Form.Item>
         </Col>
         <Col span={12}>
           <Form.Item name="birth_date" label={t('patients.birthDate')} rules={[{ required: true }]}>
-            <DatePicker style={{ width: '100%' }} format="DD.MM.YYYY" />
+            <DatePicker style={{ width: '100%' }} format="DD.MM.YYYY" onChange={() => patientForm.validateFields(['iin'])} />
           </Form.Item>
         </Col>
       </Row>
       <Row gutter={16}>
         <Col span={8}>
-          <Form.Item name="last_name" label={t('patients.lastName')} rules={[{ required: true }]}>
+          <Form.Item
+            name="last_name"
+            label={t('patients.lastName')}
+            rules={[
+              { required: true, message: 'Обязательное поле' },
+              {
+                pattern: /^[а-яёА-ЯЁa-zA-Z\s\-]+$/,
+                message: 'Только буквы и дефис',
+              },
+            ]}
+          >
             <Input />
           </Form.Item>
         </Col>
         <Col span={8}>
-          <Form.Item name="first_name" label={t('patients.firstName')} rules={[{ required: true }]}>
+          <Form.Item
+            name="first_name"
+            label={t('patients.firstName')}
+            rules={[
+              { required: true, message: 'Обязательное поле' },
+              {
+                pattern: /^[а-яёА-ЯЁa-zA-Z\s\-]+$/,
+                message: 'Только буквы и дефис',
+              },
+            ]}
+          >
             <Input />
           </Form.Item>
         </Col>
@@ -210,17 +260,24 @@ export const PatientsPage: React.FC = () => {
             label={t('patients.phone')}
             rules={[
               {
-                validator: (_, value) => {
-                  if (!value) return Promise.resolve();
-                  const digits = value.replace(/\D/g, '');
-                  const normalized = digits.length === 10 ? '7' + digits : digits;
-                  if (/^7\d{10}$/.test(normalized)) return Promise.resolve();
-                  return Promise.reject(new Error(t('patients.phoneInvalid')));
-                },
+                pattern: /^(\+7|8|7)[\s\-]?\(?\d{3}\)?[\s\-]?\d{3}[\s\-]?\d{2}[\s\-]?\d{2}$/,
+                message: 'Формат: +7 (777) 123-45-67',
               },
             ]}
           >
-            <Input placeholder="+7 (701) 234-56-78" />
+            <Input
+              placeholder="+7 (701) 234-56-78"
+              onChange={(e) => {
+                const digits = e.target.value.replace(/\D/g, '');
+                let formatted = '';
+                if (digits.length > 0) formatted = '+7';
+                if (digits.length > 1) formatted += ' (' + digits.substring(1, Math.min(4, digits.length));
+                if (digits.length > 4) formatted += ') ' + digits.substring(4, Math.min(7, digits.length));
+                if (digits.length > 7) formatted += '-' + digits.substring(7, Math.min(9, digits.length));
+                if (digits.length > 9) formatted += '-' + digits.substring(9, Math.min(11, digits.length));
+                patientForm.setFieldValue('phone', formatted);
+              }}
+            />
           </Form.Item>
         </Col>
         <Col span={8}>
@@ -258,13 +315,13 @@ export const PatientsPage: React.FC = () => {
       <Modal title={t('patients.create')} open={modalOpen}
         onCancel={() => { setModalOpen(false); form.resetFields(); }}
         onOk={() => form.submit()} width={600}>
-        <Form form={form} layout="vertical" onFinish={handleCreate}>{patientFormFields}</Form>
+        <Form form={form} layout="vertical" onFinish={handleCreate}>{renderPatientFormFields(form)}</Form>
       </Modal>
 
       <Modal title={t('common.edit')} open={editModal.open}
         onCancel={() => { setEditModal({ open: false, patient: null }); editForm.resetFields(); }}
         onOk={() => editForm.submit()} width={600}>
-        <Form form={editForm} layout="vertical" onFinish={handleEdit}>{patientFormFields}</Form>
+        <Form form={editForm} layout="vertical" onFinish={handleEdit}>{renderPatientFormFields(editForm)}</Form>
       </Modal>
 
       <Drawer title={t('patients.history')} open={historyDrawer.open} width={500}
