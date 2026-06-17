@@ -1,5 +1,5 @@
 from uuid import UUID
-from datetime import datetime, date, time, timedelta
+from datetime import datetime, date, time, timedelta, timezone
 from fastapi import APIRouter, HTTPException, Depends, Query
 from sqlalchemy import select, and_, func
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -13,8 +13,16 @@ from app.models.service import Service
 from app.adapters.orthanc import orthanc_adapter
 from app.models.study import Study
 from app.services.dicom_uid import generate_study_instance_uid
+from app.schemas.schedule import AppointmentCreate, AppointmentUpdate
+from app.core.utils import utc_now
 
 router = APIRouter(prefix="/schedule", tags=["Schedule"])
+
+
+def _as_utc(dt: datetime) -> datetime:
+    if dt.tzinfo is None:
+        return dt.replace(tzinfo=timezone.utc)
+    return dt.astimezone(timezone.utc)
 
 
 @router.get("/slots")
@@ -30,16 +38,15 @@ async def get_slots(
     if not device:
         raise HTTPException(status_code=404, detail="Аппарат не найден")
     
-    # Get appointments for this device on this date
-    start_dt = datetime.combine(date, time(0, 0))
-    end_dt = datetime.combine(date, time(23, 59))
+    start_dt = datetime.combine(date, time(0, 0), tzinfo=timezone.utc)
+    end_dt = start_dt + timedelta(days=1)
     
     result = await db.execute(
         select(Appointment).where(
             and_(
                 Appointment.device_id == device_id,
-                Appointment.slot_start >= start_dt,
                 Appointment.slot_start < end_dt,
+                Appointment.slot_end > start_dt,
             )
         )
     )
@@ -47,16 +54,15 @@ async def get_slots(
     
     # Generate time slots
     slots = []
-    current = datetime.combine(date, device.schedule_start or time(8, 0))
-    end = datetime.combine(date, device.schedule_end or time(18, 0))
+    current = datetime.combine(date, device.schedule_start or time(8, 0), tzinfo=timezone.utc)
+    end = datetime.combine(date, device.schedule_end or time(18, 0), tzinfo=timezone.utc)
     slot_duration = timedelta(minutes=30)  # Default slot duration
     
     while current + slot_duration <= end:
         slot_end = current + slot_duration
-        # Check if slot is occupied
         occupied = None
         for appt in appointments:
-            if appt.slot_start <= current < appt.slot_end:
+            if appt.slot_start < slot_end and appt.slot_end > current:
                 occupied = appt
                 break
         
@@ -67,6 +73,10 @@ async def get_slots(
             "appointment": {
                 "id": str(occupied.id),
                 "order_id": str(occupied.order_id),
+                "accession_number": occupied.order.accession_number if occupied and occupied.order else None,
+                "order_status": occupied.order.status.value if occupied and occupied.order and occupied.order.status else None,
+                "slot_start": occupied.slot_start.isoformat(),
+                "slot_end": occupied.slot_end.isoformat(),
                 "patient_name": occupied.order.patient.last_name + " " + occupied.order.patient.first_name if occupied and occupied.order and occupied.order.patient else None,
             } if occupied else None,
         })
@@ -82,18 +92,18 @@ async def get_slots(
 
 @router.post("/appointments")
 async def create_appointment(
-    order_id: UUID,
-    device_id: UUID,
-    slot_start: datetime,
-    slot_end: datetime,
+    data: AppointmentCreate,
     db: AsyncSession = Depends(get_db),
     current_user: UserMe = Depends(registrar_only),
 ):
+    slot_start = _as_utc(data.slot_start)
     # Determine actual slot duration from order service
-    order_result = await db.execute(select(Order).where(Order.id == order_id))
+    order_result = await db.execute(select(Order).where(Order.id == data.order_id))
     order = order_result.scalar_one_or_none()
     if not order:
         raise HTTPException(status_code=404, detail="Направление не найдено")
+    if slot_start < utc_now():
+        raise HTTPException(status_code=422, detail="Нельзя записать пациента на прошедшее время")
 
     service_result = await db.execute(select(Service).where(Service.id == order.service_id))
     service = service_result.scalar_one_or_none()
@@ -104,7 +114,7 @@ async def create_appointment(
     result = await db.execute(
         select(Appointment).where(
             and_(
-                Appointment.device_id == device_id,
+                Appointment.device_id == data.device_id,
                 Appointment.slot_start < actual_slot_end,
                 Appointment.slot_end > slot_start,
             )
@@ -114,8 +124,8 @@ async def create_appointment(
         raise HTTPException(status_code=409, detail="Слот уже занят")
 
     appointment = Appointment(
-        order_id=order_id,
-        device_id=device_id,
+        order_id=data.order_id,
+        device_id=data.device_id,
         technologist_id=current_user.id,
         slot_start=slot_start,
         slot_end=actual_slot_end,
@@ -129,19 +139,19 @@ async def create_appointment(
         # Публикация в DICOM MWL (ТЗ F4.1)
         # Создаём/обновляем Study с валидным DICOM StudyInstanceUID для последующего авто-сопоставления
         study_uid = generate_study_instance_uid()
-        study_result = await db.execute(select(Study).where(Study.order_id == order_id))
+        study_result = await db.execute(select(Study).where(Study.order_id == data.order_id))
         study = study_result.scalar_one_or_none()
         if study:
             study.study_instance_uid = study_uid
         else:
             study = Study(
-                order_id=order_id,
+                order_id=data.order_id,
                 study_instance_uid=study_uid,
             )
             db.add(study)
 
         try:
-            device_result = await db.execute(select(Device).where(Device.id == device_id))
+            device_result = await db.execute(select(Device).where(Device.id == data.device_id))
             device = device_result.scalar_one_or_none()
 
             service_result = await db.execute(select(Service).where(Service.id == order.service_id))
@@ -202,16 +212,19 @@ async def cancel_appointment(
 @router.put("/appointments/{appointment_id}")
 async def update_appointment(
     appointment_id: UUID,
-    slot_start: datetime,
-    slot_end: datetime,
+    data: AppointmentUpdate,
     db: AsyncSession = Depends(get_db),
     current_user: UserMe = Depends(registrar_only),
 ):
     """Перенос записи на новый слот (ТЗ F3.2)."""
+    slot_start = _as_utc(data.slot_start)
+    slot_end = _as_utc(data.slot_end)
     result = await db.execute(select(Appointment).where(Appointment.id == appointment_id))
     appointment = result.scalar_one_or_none()
     if not appointment:
         raise HTTPException(status_code=404, detail="Запись не найдена")
+    if slot_start < utc_now():
+        raise HTTPException(status_code=422, detail="Нельзя перенести запись на прошедшее время")
 
     # Проверяем конфликт с другими записями (исключая текущую)
     conflict_result = await db.execute(

@@ -8,8 +8,6 @@ import { refsApi, scheduleApi, ordersApi } from '../api/client';
 
 const { Title, Text } = Typography;
 
-const WEEK_DAYS = ['Пн', 'Вт', 'Ср', 'Чт', 'Пт', 'Сб', 'Вс'];
-
 const STATUS_COLORS: Record<string, string> = {
   NEW: '#1d4ed8',
   SCHEDULED: '#15803d',
@@ -32,11 +30,16 @@ export const SchedulePage: React.FC = () => {
   const [monthSlots, setMonthSlots] = useState<any[]>([]);
   const [loading, setLoading] = useState(false);
   const [selectedDate, setSelectedDate] = useState(dayjs());
-  const [weekStart, setWeekStart] = useState(dayjs().startOf('week').add(1, 'day'));
+  const [weekStart, setWeekStart] = useState(dayjs().startOf('day'));
   const [orders, setOrders] = useState<any[]>([]);
   const [bookModal, setBookModal] = useState<{ open: boolean; slot: any }>({ open: false, slot: null });
   const [moveModal, setMoveModal] = useState<{ open: boolean; appointment: any; date: string; start: string; end: string } | null>(null);
   const [form] = Form.useForm();
+  const today = dayjs().startOf('day');
+
+  const disabledPastDate = (current: Dayjs) => current.isBefore(today, 'day');
+  const isPastSlot = (slot: any) => dayjs(slot.end).isBefore(dayjs());
+  const nextWeekStart = (date: Dayjs) => date.isBefore(today, 'day') ? today : date.startOf('day');
 
   useEffect(() => {
     const fetchDevices = async () => {
@@ -174,7 +177,15 @@ export const SchedulePage: React.FC = () => {
     return (
       <div style={{ display: 'grid', gridTemplateColumns: '1fr 350px', gap: 16 }}>
         <Card>
-          <Calendar value={selectedDate} onSelect={setSelectedDate} cellRender={dateCellRender} mode="month" />
+            <Calendar
+              value={selectedDate}
+              onSelect={(date) => {
+                if (!disabledPastDate(date)) setSelectedDate(date);
+              }}
+              disabledDate={disabledPastDate}
+              cellRender={dateCellRender}
+              mode="month"
+            />
         </Card>
 
         <Card title={`${t('schedule.date')}: ${selectedDate.format('DD.MM.YYYY')}`} bodyStyle={{ padding: 0 }}>
@@ -185,22 +196,25 @@ export const SchedulePage: React.FC = () => {
                   padding: '10px 16px', borderBottom: '1px solid var(--c-border)',
                   display: 'flex', justifyContent: 'space-between', alignItems: 'center',
                   background: slot.occupied ? 'var(--s-sch-bg)' : 'transparent',
+                  opacity: isPastSlot(slot) ? 0.55 : 1,
                 }}>
                   <div>
                     <div style={{ fontSize: 12, fontWeight: 600 }}>
-                      {dayjs(slot.start).format('HH:mm')} - {dayjs(slot.end).format('HH:mm')}
+                      {dayjs(slot.appointment?.slot_start || slot.start).format('HH:mm')} - {dayjs(slot.appointment?.slot_end || slot.end).format('HH:mm')}
                     </div>
                     {slot.occupied && slot.appointment && (
-                      <div style={{ fontSize: 11, color: 'var(--c-text2)' }}>{slot.appointment.patient_name}</div>
+                      <div style={{ fontSize: 11, color: 'var(--c-text2)' }}>
+                        {slot.appointment.accession_number || 'AN'} · {slot.appointment.patient_name || 'Пациент'}
+                      </div>
                     )}
                   </div>
                   <div>
                     {slot.occupied ? (
-                      <Button size="small" danger onClick={() => handleCancelSlot(slot.appointment?.id)}>
+                      <Button size="small" danger disabled={isPastSlot(slot)} onClick={() => handleCancelSlot(slot.appointment?.id)}>
                         {t('schedule.cancel')}
                       </Button>
                     ) : (
-                      <Button size="small" type="primary" icon={<PlusOutlined />}
+                      <Button size="small" type="primary" icon={<PlusOutlined />} disabled={isPastSlot(slot)}
                         onClick={() => setBookModal({ open: true, slot })}>
                         {t('schedule.book')}
                       </Button>
@@ -229,7 +243,11 @@ export const SchedulePage: React.FC = () => {
         <Spin spinning={loading}>
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 12 }}>
             <Space>
-              <Button icon={<ArrowLeftOutlined />} onClick={() => setWeekStart(weekStart.subtract(1, 'week'))} />
+              <Button
+                icon={<ArrowLeftOutlined />}
+                disabled={!weekStart.isAfter(today, 'day')}
+                onClick={() => setWeekStart(nextWeekStart(weekStart.subtract(1, 'week')))}
+              />
               <Text strong>{weekStart.format('DD.MM.YYYY')} — {weekStart.add(6, 'day').format('DD.MM.YYYY')}</Text>
               <Button icon={<ArrowRightOutlined />} onClick={() => setWeekStart(weekStart.add(1, 'week'))} />
             </Space>
@@ -240,7 +258,7 @@ export const SchedulePage: React.FC = () => {
             <div style={{ background: 'var(--c-surface2)', padding: 8, fontSize: 11, fontWeight: 700, textAlign: 'center' }}>Время</div>
             {days.map((d, i) => (
               <div key={i} style={{ background: 'var(--c-surface2)', padding: 8, textAlign: 'center' }}>
-                <div style={{ fontSize: 11, fontWeight: 700 }}>{WEEK_DAYS[i]}</div>
+                <div style={{ fontSize: 11, fontWeight: 700, textTransform: 'capitalize' }}>{d.locale('ru').format('dd')}</div>
                 <div style={{ fontSize: 12 }}>{d.format('DD.MM')}</div>
               </div>
             ))}
@@ -262,6 +280,7 @@ export const SchedulePage: React.FC = () => {
                   }
                   const orderStatus = slot.appointment?.order_status || 'SCHEDULED';
                   const color = STATUS_COLORS[orderStatus] || STATUS_COLORS.SCHEDULED;
+                  const slotIsPast = isPastSlot(slot);
                   return (
                     <div key={`${dateStr}-${timeStr}`} style={{
                       background: slot.occupied ? `${color}15` : 'var(--c-surface)',
@@ -273,25 +292,40 @@ export const SchedulePage: React.FC = () => {
                       alignItems: 'center',
                       fontSize: 11,
                       borderLeft: slot.occupied ? `3px solid ${color}` : 'none',
+                      opacity: slotIsPast ? 0.55 : 1,
                     }}>
                       {slot.occupied ? (
                         <>
-                          <Text ellipsis style={{ maxWidth: '100%', fontSize: 10, fontWeight: 500 }}>{slot.appointment?.patient_name}</Text>
-                          <Space size={2}>
-                            <Button size="small" type="text" style={{ fontSize: 10, padding: '0 4px' }} onClick={() => setMoveModal({
-                              open: true,
-                              appointment: slot.appointment,
-                              date: dateStr,
-                              start: dayjs(slot.start).format('HH:mm'),
-                              end: dayjs(slot.end).format('HH:mm'),
-                            })}>Перенести</Button>
-                            <Button size="small" type="text" danger style={{ fontSize: 10, padding: '0 4px' }} onClick={() => handleCancelSlot(slot.appointment?.id)}>{t('schedule.cancel')}</Button>
-                          </Space>
+                          <Text style={{ maxWidth: '100%', fontSize: 10, fontWeight: 700 }}>
+                            {dayjs(slot.appointment?.slot_start || slot.start).format('HH:mm')} - {dayjs(slot.appointment?.slot_end || slot.end).format('HH:mm')}
+                          </Text>
+                          <Text ellipsis style={{ maxWidth: '100%', fontSize: 10, fontWeight: 500 }}>
+                            {slot.appointment?.patient_name || 'Пациент'}
+                          </Text>
+                          <Text type="secondary" ellipsis style={{ maxWidth: '100%', fontSize: 10 }}>
+                            {slot.appointment?.accession_number || 'AN'}
+                          </Text>
+                          {!slotIsPast && (
+                            <Space size={2}>
+                              <Button size="small" type="text" style={{ fontSize: 10, padding: '0 4px' }} onClick={() => setMoveModal({
+                                open: true,
+                                appointment: slot.appointment,
+                                date: dateStr,
+                                start: dayjs(slot.appointment?.slot_start || slot.start).format('HH:mm'),
+                                end: dayjs(slot.appointment?.slot_end || slot.end).format('HH:mm'),
+                              })}>Перенести</Button>
+                              <Button size="small" type="text" danger style={{ fontSize: 10, padding: '0 4px' }} onClick={() => handleCancelSlot(slot.appointment?.id)}>{t('schedule.cancel')}</Button>
+                            </Space>
+                          )}
                         </>
                       ) : (
-                        <Button size="small" type="text" icon={<PlusOutlined />} style={{ fontSize: 10, padding: '0 4px' }} onClick={() => setBookModal({ open: true, slot })}>
-                          {t('schedule.book')}
-                        </Button>
+                        slotIsPast ? (
+                          <Text type="secondary" style={{ fontSize: 10 }}>Прошло</Text>
+                        ) : (
+                          <Button size="small" type="text" icon={<PlusOutlined />} style={{ fontSize: 10, padding: '0 4px' }} onClick={() => setBookModal({ open: true, slot })}>
+                            {t('schedule.book')}
+                          </Button>
+                        )
                       )}
                     </div>
                   );
@@ -323,10 +357,10 @@ export const SchedulePage: React.FC = () => {
             ]}
           />
           {viewMode === 'month' && (
-            <DatePicker value={selectedDate} onChange={(d) => d && setSelectedDate(d)} format="DD.MM.YYYY" />
+            <DatePicker value={selectedDate} onChange={(d) => d && setSelectedDate(d)} disabledDate={disabledPastDate} format="DD.MM.YYYY" />
           )}
           {viewMode === 'week' && (
-            <DatePicker value={weekStart} onChange={(d) => d && setWeekStart(d.startOf('week').add(1, 'day'))} format="DD.MM.YYYY" placeholder="Неделя с" />
+            <DatePicker value={weekStart} onChange={(d) => d && setWeekStart(nextWeekStart(d))} disabledDate={disabledPastDate} format="DD.MM.YYYY" placeholder="Период с" />
           )}
         </Space>
       </div>
@@ -359,7 +393,7 @@ export const SchedulePage: React.FC = () => {
               <Text strong>{moveModal.appointment.patient_name}</Text>
             </Form.Item>
             <Form.Item label="Новая дата">
-              <DatePicker value={dayjs(moveModal.date)} onChange={(d) => d && setMoveModal({ ...moveModal, date: d.format('YYYY-MM-DD') })} format="DD.MM.YYYY" />
+              <DatePicker value={dayjs(moveModal.date)} onChange={(d) => d && setMoveModal({ ...moveModal, date: d.format('YYYY-MM-DD') })} disabledDate={disabledPastDate} format="DD.MM.YYYY" />
             </Form.Item>
             <Form.Item label="Новое время начала">
               <DatePicker.TimePicker value={dayjs(`2000-01-01T${moveModal.start}`)} onChange={(t) => t && setMoveModal({ ...moveModal, start: t.format('HH:mm') })} format="HH:mm" />
