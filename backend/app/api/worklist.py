@@ -141,7 +141,11 @@ async def get_worklist(
 @router.get("/unmatched")
 async def get_unmatched_studies(
     db: AsyncSession = Depends(get_db),
-    current_user: UserMe = Depends(require_roles([Role.TECHNOLOGIST.value, Role.ADMIN.value])),
+    current_user: UserMe = Depends(require_roles([
+        Role.TECHNOLOGIST.value,
+        Role.RADIOLOGIST.value,
+        Role.ADMIN.value,
+    ])),
 ):
     """Несопоставленные студии — очередь для ручного сопоставления (ТЗ F4.5)."""
     await sync_orthanc_studies(db)
@@ -159,10 +163,10 @@ async def get_unmatched_studies(
             "study_instance_uid": us.study_instance_uid,
             "accession_number": us.accession_number,
             "orthanc_study_id": us.orthanc_study_id,
-            "patient_id_dicom": us.patient_id_dicom,
-            "patient_name_dicom": us.patient_name_dicom,
-            "modality": us.modality,
-            "study_date": us.study_date,
+            "patient_id_dicom": us.patient_id_dicom or (us.raw_payload or {}).get("patient_id_dicom"),
+            "patient_name_dicom": us.patient_name_dicom or (us.raw_payload or {}).get("patient_name_dicom"),
+            "modality": us.modality or (us.raw_payload or {}).get("modality"),
+            "study_date": us.study_date or (us.raw_payload or {}).get("study_date"),
             "created_at": us.created_at.isoformat() if us.created_at else None,
         }
         for us in unmatched_studies
@@ -174,7 +178,11 @@ async def resolve_unmatched_study(
     unmatched_id: UUID,
     data: ResolveRequest,
     db: AsyncSession = Depends(get_db),
-    current_user: UserMe = Depends(require_roles([Role.TECHNOLOGIST.value, Role.ADMIN.value])),
+    current_user: UserMe = Depends(require_roles([
+        Role.TECHNOLOGIST.value,
+        Role.RADIOLOGIST.value,
+        Role.ADMIN.value,
+    ])),
 ):
     """Привязать несопоставленную студию к заказу вручную (ТЗ F4.5)."""
     result = await db.execute(

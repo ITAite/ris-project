@@ -33,7 +33,7 @@ export const WorklistPage: React.FC = () => {
   const { user } = useAuthStore();
   const canMarkArrived = ['REGISTRAR', 'TECHNOLOGIST', 'ADMIN'].includes(user?.role || '');
   const canRunStudy = ['TECHNOLOGIST', 'ADMIN'].includes(user?.role || '');
-  const canResolveUnmatched = ['TECHNOLOGIST', 'ADMIN'].includes(user?.role || '');
+  const canResolveUnmatched = ['TECHNOLOGIST', 'RADIOLOGIST', 'ADMIN'].includes(user?.role || '');
   const canWriteReport = ['RADIOLOGIST', 'HEAD'].includes(user?.role || '');
   const roleStatusOptions: Record<string, string[]> = {
     REGISTRAR: ['SCHEDULED', 'ARRIVED'],
@@ -262,12 +262,27 @@ export const WorklistPage: React.FC = () => {
       title: t('orders.patient'),
       dataIndex: 'patient_name_dicom',
       key: 'patient',
+      render: (_: string, record: any) => record.patient_name_dicom || record.patient_id_dicom || '—',
+    },
+    {
+      title: 'Patient ID',
+      dataIndex: 'patient_id_dicom',
+      key: 'patientId',
+      render: (v: string) => v || '—',
     },
     {
       title: t('orders.modality'),
       dataIndex: 'modality',
       key: 'modality',
       width: 80,
+      render: (v: string) => v || '—',
+    },
+    {
+      title: 'Дата',
+      dataIndex: 'study_date',
+      key: 'studyDate',
+      width: 100,
+      render: (v: string) => v || '—',
     },
     {
       title: t('common.edit'),
