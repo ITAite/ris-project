@@ -113,6 +113,37 @@ async def test_get_study(adapter):
 
 
 @pytest.mark.asyncio
+async def test_get_study_summary_allows_partial_orthanc_tags(adapter):
+    def factory(method, url, kwargs):
+        if url.endswith("/studies/study-id-123"):
+            return MockResponse(200, {
+                "MainDicomTags": {
+                    "StudyInstanceUID": "1.2.3.4.5",
+                    "AccessionNumber": "",
+                    "StudyDate": "20260617",
+                },
+                "PatientMainDicomTags": {
+                    "PatientName": "King^Arlene",
+                    "PatientID": "18002019",
+                },
+                "Series": ["series-id-123"],
+            })
+        if url.endswith("/series/series-id-123"):
+            return MockResponse(200, {"MainDicomTags": {"Modality": "CT"}})
+        return MockResponse(404, {})
+
+    with patch("httpx.AsyncClient", return_value=MockAsyncClient(factory)):
+        result = await adapter.get_study_summary("study-id-123")
+
+    assert result["study_instance_uid"] == "1.2.3.4.5"
+    assert result["accession_number"] is None
+    assert result["patient_name_dicom"] == "King Arlene"
+    assert result["patient_id_dicom"] == "18002019"
+    assert result["modality"] == "CT"
+    assert result["study_date"] == "20260617"
+
+
+@pytest.mark.asyncio
 async def test_get_viewer_url(adapter):
     def factory(method, url, kwargs):
         if url.endswith("/tools/find"):
@@ -122,14 +153,14 @@ async def test_get_viewer_url(adapter):
     with patch("httpx.AsyncClient", return_value=MockAsyncClient(factory)):
         url = await adapter.get_viewer_url("1.2.3.4.5")
         assert "stone-webviewer" in url
-        assert "study=orthanc-study-id-abc" in url
+        assert "study=1.2.3.4.5" in url
 
 
 @pytest.mark.asyncio
 async def test_get_viewer_url_with_orthanc_id(adapter):
     url = await adapter.get_viewer_url("1.2.3.4.5", orthanc_study_id="cached-orthanc-id")
     assert "stone-webviewer" in url
-    assert "study=cached-orthanc-id" in url
+    assert "study=1.2.3.4.5" in url
 
 
 @pytest.mark.asyncio

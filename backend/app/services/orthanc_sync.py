@@ -75,13 +75,21 @@ async def sync_orthanc_studies(db: AsyncSession) -> None:
                 )
                 continue
 
-        existing_unmatched = await db.execute(
+        existing_unmatched_result = await db.execute(
             select(UnmatchedStudy).where(
-                UnmatchedStudy.study_instance_uid == study_uid,
-                UnmatchedStudy.resolved == "N",
+                UnmatchedStudy.study_instance_uid == study_uid
             )
         )
-        if existing_unmatched.scalar_one_or_none():
+        existing_unmatched = existing_unmatched_result.scalar_one_or_none()
+        if existing_unmatched:
+            if existing_unmatched.resolved == "N":
+                existing_unmatched.accession_number = accession
+                existing_unmatched.orthanc_study_id = summary.get("orthanc_study_id")
+                existing_unmatched.patient_id_dicom = summary.get("patient_id_dicom")
+                existing_unmatched.patient_name_dicom = summary.get("patient_name_dicom")
+                existing_unmatched.modality = summary.get("modality")
+                existing_unmatched.study_date = summary.get("study_date")
+                existing_unmatched.raw_payload = summary
             continue
 
         db.add(
@@ -92,6 +100,7 @@ async def sync_orthanc_studies(db: AsyncSession) -> None:
                 patient_id_dicom=summary.get("patient_id_dicom"),
                 patient_name_dicom=summary.get("patient_name_dicom"),
                 modality=summary.get("modality"),
+                study_date=summary.get("study_date"),
                 raw_payload=summary,
                 resolved="N",
             )

@@ -1,6 +1,7 @@
 import httpx
 from uuid import UUID
 from datetime import datetime
+from typing import Any
 from urllib.parse import quote
 from app.core.config import get_settings
 
@@ -108,14 +109,39 @@ class OrthancAdapter:
         data = resp.json()
         main_tags = data.get("MainDicomTags", {})
         patient_tags = data.get("PatientMainDicomTags", {})
+        modality = main_tags.get("Modality", "") or await self._get_first_series_modality(data)
         return {
             "orthanc_study_id": orthanc_study_id,
             "study_instance_uid": main_tags.get("StudyInstanceUID", ""),
             "accession_number": main_tags.get("AccessionNumber", "") or None,
-            "patient_name_dicom": patient_tags.get("PatientName", ""),
+            "patient_name_dicom": self._format_patient_name(patient_tags.get("PatientName", "")),
             "patient_id_dicom": patient_tags.get("PatientID", ""),
-            "modality": main_tags.get("Modality", ""),
+            "modality": modality,
+            "study_date": main_tags.get("StudyDate", ""),
         }
+
+    async def _get_first_series_modality(self, study_data: dict) -> str:
+        """Modality is often stored on series, not on study."""
+        for series_id in study_data.get("Series", []) or []:
+            try:
+                resp = await self._request("GET", f"/series/{series_id}")
+                resp.raise_for_status()
+                modality = resp.json().get("MainDicomTags", {}).get("Modality", "")
+                if modality:
+                    return modality
+            except Exception:
+                continue
+        return ""
+
+    @staticmethod
+    def _format_patient_name(value: Any) -> str:
+        if isinstance(value, list):
+            value = value[0] if value else ""
+        if isinstance(value, dict):
+            value = value.get("Alphabetic") or value.get("Ideographic") or value.get("Phonetic") or ""
+        if not value:
+            return ""
+        return " ".join(str(value).replace("^", " ").split())
 
     async def list_study_summaries(self) -> list[dict]:
         """Список всех исследований в Orthanc с основными тегами."""
@@ -153,11 +179,18 @@ class OrthancAdapter:
         study_instance_uid: str,
         orthanc_study_id: str | None = None,
     ) -> str:
-        """Ссылка на Stone Web Viewer (параметр study — внутренний ID Orthanc)."""
-        study_id = orthanc_study_id or await self.resolve_orthanc_study_id(study_instance_uid)
-        if not study_id:
+        """Ссылка на Stone Web Viewer.
+
+        Stone Web Viewer expects DICOM StudyInstanceUID in the `study`
+        query parameter. Orthanc's internal study ID opens an empty viewer.
+        """
+        if orthanc_study_id:
+            study_exists = True
+        else:
+            study_exists = await self.resolve_orthanc_study_id(study_instance_uid) is not None
+        if not study_exists:
             raise ValueError(f"Study not found in Orthanc: {study_instance_uid}")
-        return f"{self.external_url}/stone-webviewer/index.html?study={quote(study_id)}"
+        return f"{self.external_url}/stone-webviewer/index.html?study={quote(study_instance_uid)}"
 
     async def list_new_studies(self, since: datetime) -> list[dict]:
         """Для поллинга — список студий новее since.
