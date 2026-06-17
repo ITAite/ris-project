@@ -4,6 +4,18 @@ from pydantic import BaseModel, Field, field_validator
 import re
 
 
+def _normalize_phone(value: str | None) -> str | None:
+    """Нормализует номер телефона: +7 XXX XXX XX XX, 8XXXXXXXXXX, 7XXXXXXXXXX → 7XXXXXXXXXX."""
+    if not value:
+        return value
+    digits = re.sub(r"\D", "", value)
+    if len(digits) == 10:
+        digits = "7" + digits
+    if not re.match(r"^7\d{10}$", digits):
+        raise ValueError("Неверный формат телефона. Ожидается +7 XXX XXX XX XX")
+    return value
+
+
 class PatientBase(BaseModel):
     iin: str = Field(..., min_length=12, max_length=12)
     last_name: str = Field(..., max_length=100)
@@ -64,6 +76,11 @@ class PatientBase(BaseModel):
             )
         return v
 
+    @field_validator("phone")
+    @classmethod
+    def validate_phone(cls, v: str | None) -> str | None:
+        return _normalize_phone(v)
+
 
 class PatientCreate(PatientBase):
     pass
@@ -77,6 +94,11 @@ class PatientUpdate(BaseModel):
     email: str | None = None
     benefit_category: str | None = None
     notes: str | None = None
+
+    @field_validator("phone")
+    @classmethod
+    def validate_phone(cls, v: str | None) -> str | None:
+        return _normalize_phone(v)
 
 
 class PatientResponse(PatientBase):

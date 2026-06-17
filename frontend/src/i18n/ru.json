@@ -40,6 +40,7 @@
     "male": "Мужской",
     "female": "Женский",
     "phone": "Телефон",
+    "phoneInvalid": "Введите номер телефона в формате +7 XXX XXX XX XX",
     "email": "Email",
     "benefitCategory": "Льготная категория",
     "gombp": "ГОБМП",

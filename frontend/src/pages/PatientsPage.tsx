@@ -242,7 +242,21 @@ export const PatientsPage: React.FC = () => {
           </Form.Item>
         </Col>
         <Col span={8}>
-          <Form.Item name="phone" label={t('patients.phone')}>
+          <Form.Item
+            name="phone"
+            label={t('patients.phone')}
+            rules={[
+              {
+                validator: (_, value) => {
+                  if (!value) return Promise.resolve();
+                  const digits = value.replace(/\D/g, '');
+                  const normalized = digits.length === 10 ? '7' + digits : digits;
+                  if (/^7\d{10}$/.test(normalized)) return Promise.resolve();
+                  return Promise.reject(new Error(t('patients.phoneInvalid')));
+                },
+              },
+            ]}
+          >
             <Input placeholder="+7 (701) 234-56-78" />
           </Form.Item>
         </Col>

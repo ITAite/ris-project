@@ -38,6 +38,7 @@
     "male": "Ер адам",
     "female": "Әйел",
     "phone": "Телефон",
+    "phoneInvalid": "Телефон нөмірін +7 XXX XXX XX XX форматында енгізіңіз",
     "email": "Email",
     "benefitCategory": "Артықшылық санаты",
     "gombp": "ГƏБМҚ",
