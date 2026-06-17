@@ -122,14 +122,14 @@ async def test_get_viewer_url(adapter):
     with patch("httpx.AsyncClient", return_value=MockAsyncClient(factory)):
         url = await adapter.get_viewer_url("1.2.3.4.5")
         assert "stone-webviewer" in url
-        assert "study=1.2.3.4.5" in url
+        assert "study=orthanc-study-id-abc" in url
 
 
 @pytest.mark.asyncio
 async def test_get_viewer_url_with_orthanc_id(adapter):
     url = await adapter.get_viewer_url("1.2.3.4.5", orthanc_study_id="cached-orthanc-id")
     assert "stone-webviewer" in url
-    assert "study=1.2.3.4.5" in url
+    assert "study=cached-orthanc-id" in url
 
 
 @pytest.mark.asyncio
