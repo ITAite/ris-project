@@ -10,6 +10,7 @@ import {
 import { useTranslation } from 'react-i18next';
 import { worklistApi, refsApi, ordersApi } from '../api/client';
 import { useWebSocket } from '../hooks/useWebSocket';
+import { useAuthStore } from '../stores/authStore';
 
 const { Title } = Typography;
 
@@ -29,6 +30,8 @@ const STATUS_MAP: Record<string, { label: string; color: string }> = {
 export const WorklistPage: React.FC = () => {
   const navigate = useNavigate();
   const { t } = useTranslation();
+  const { user } = useAuthStore();
+  const isAdmin = user?.role === 'ADMIN';
   const [orders, setOrders] = useState<any[]>([]);
   const [devices, setDevices] = useState<any[]>([]);
   const [loading, setLoading] = useState(false);
@@ -204,7 +207,7 @@ export const WorklistPage: React.FC = () => {
         if (record.status === 'ACQUIRED') {
           actions.push(<Button key="qc" size="small" type="primary" icon={<CheckCircleOutlined />} onClick={() => handleAction(record.id, 'qc')}>QC</Button>);
         }
-        if (record.status === 'TO_REPORT') {
+        if (record.status === 'TO_REPORT' && !isAdmin) {
           actions.push(<Button key="report" size="small" type="primary" icon={<FileAddOutlined />} onClick={() => navigate(`/reports/new?order_id=${record.id}`)}>Написать заключение</Button>);
         }
         if (['ACQUIRED', 'TO_REPORT', 'REPORTING', 'SIGNED', 'ISSUED'].includes(record.status)) {

@@ -11,7 +11,7 @@ class TestReportVersioning:
     """Test Report versioning logic (F)."""
 
     def test_draft_can_be_edited(self):
-        """DRAFT reports can be edited directly — tested via test_admin_can_edit_any_report."""
+        """DRAFT reports can be edited directly by their author."""
         pass
 
     def test_signed_report_not_editable(self):
@@ -743,10 +743,8 @@ class TestReportAuthorship:
         assert "автор" in response.json()["detail"].lower()
 
     @pytest.mark.asyncio
-    async def test_admin_can_edit_any_report(self, monkeypatch, client, test_db, test_admin):
-        """ADMIN bypasses authorship check."""
-        from app.api import reports as reports_module
-
+    async def test_admin_cannot_edit_report(self, monkeypatch, client, test_db, test_admin):
+        """ADMIN can view reports but cannot edit them."""
         _, _, order, report = await self._make_test_objects(test_db, "014")
 
         from app.auth import jwt as jwt_module
@@ -764,4 +762,46 @@ class TestReportAuthorship:
             },
             headers={"Authorization": f"Bearer {token}"},
         )
-        assert response.status_code == 200
+        assert response.status_code == 403
+
+    @pytest.mark.asyncio
+    async def test_admin_cannot_create_report(self, monkeypatch, client, test_db, test_admin):
+        """ADMIN cannot create new reports."""
+        _, _, order, _ = await self._make_test_objects(test_db, "015")
+
+        from app.auth import jwt as jwt_module
+        monkeypatch.setattr(jwt_module.settings, 'SECRET_KEY', 'test-secret-key-for-jwt')
+        token = create_access_token(
+            str(test_admin.id), test_admin.login, test_admin.role,
+            test_admin.first_name, test_admin.last_name
+        )
+
+        response = await client.post(
+            "/api/reports",
+            json={
+                "order_id": str(order.id),
+                "description_text": "created by admin",
+                "conclusion_text": "created by admin",
+            },
+            headers={"Authorization": f"Bearer {token}"},
+        )
+        assert response.status_code == 403
+
+    @pytest.mark.asyncio
+    async def test_admin_cannot_sign_report(self, monkeypatch, client, test_db, test_admin):
+        """ADMIN cannot sign reports."""
+        _, _, _, report = await self._make_test_objects(test_db, "016")
+
+        from app.auth import jwt as jwt_module
+        monkeypatch.setattr(jwt_module.settings, 'SECRET_KEY', 'test-secret-key-for-jwt')
+        token = create_access_token(
+            str(test_admin.id), test_admin.login, test_admin.role,
+            test_admin.first_name, test_admin.last_name
+        )
+
+        response = await client.post(
+            f"/api/reports/{report.id}/sign",
+            json={"password": "test123"},
+            headers={"Authorization": f"Bearer {token}"},
+        )
+        assert response.status_code == 403

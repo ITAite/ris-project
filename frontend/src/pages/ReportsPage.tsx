@@ -5,7 +5,7 @@ import {
 } from 'antd';
 import {
   CheckCircleOutlined, EditOutlined, FileTextOutlined, InfoCircleOutlined,
-  MedicineBoxOutlined, PlusOutlined, ReloadOutlined, SendOutlined, WarningOutlined,
+  MedicineBoxOutlined, PlusOutlined, ReloadOutlined, SendOutlined, WarningOutlined, EyeOutlined,
 } from '@ant-design/icons';
 import { useTranslation } from 'react-i18next';
 import { reportsApi } from '../api/client';
@@ -26,6 +26,7 @@ export const ReportsPage: React.FC = () => {
   const [reports, setReports] = useState<any[]>([]);
   const [loading, setLoading] = useState(false);
   const { user } = useAuthStore();
+  const isAdmin = user?.role === 'ADMIN';
 
   const fetchReports = async () => {
     setLoading(true);
@@ -47,9 +48,11 @@ export const ReportsPage: React.FC = () => {
     const orderId = searchParams.get('order_id');
     if (orderId) {
       setSearchParams({}, { replace: true });
-      navigate(`/reports/new?order_id=${orderId}`, { replace: true });
+      if (!isAdmin) {
+        navigate(`/reports/new?order_id=${orderId}`, { replace: true });
+      }
     }
-  }, [searchParams, navigate, setSearchParams]);
+  }, [searchParams, navigate, setSearchParams, isAdmin]);
 
   const handleSign = async (reportId: string) => {
     try {
@@ -160,32 +163,44 @@ export const ReportsPage: React.FC = () => {
       width: 300,
       render: (_: any, record: any) => (
         <Space size="small" wrap>
-          <Button
-            size="small"
-            icon={<EditOutlined />}
-            onClick={() => navigate(`/reports/${record.id}/edit`)}
-          >
-            {record.status === 'DRAFT' ? t('common.edit') : 'Открыть'}
-          </Button>
-          {record.status === 'DRAFT' && (
-            <Button size="small" type="primary" icon={<CheckCircleOutlined />} onClick={() => handleSign(record.id)}>
-              {t('reports.sign')}
+          {isAdmin ? (
+            <Button
+              size="small"
+              icon={<EyeOutlined />}
+              onClick={() => navigate(`/reports/${record.id}/edit`)}
+            >
+              Просмотр
             </Button>
-          )}
-          {(record.status === 'SIGNED' || record.status === 'ISSUED') && user?.id === record.radiologist_id && (
-            <Button size="small" icon={<EditOutlined />} onClick={() => handleNewVersion(record.id)}>
-              Новая версия
-            </Button>
-          )}
-          {record.status === 'SIGNED' && (
-            <Button size="small" type="primary" icon={<SendOutlined />} onClick={() => handleIssue(record.id)}>
-              {t('reports.issue')}
-            </Button>
-          )}
-          {record.status === 'ISSUED' && (
-            <Button size="small" icon={<InfoCircleOutlined />} onClick={() => handleSecondOpinion(record.id)}>
-              {t('reports.secondOpinion')}
-            </Button>
+          ) : (
+            <>
+              <Button
+                size="small"
+                icon={<EditOutlined />}
+                onClick={() => navigate(`/reports/${record.id}/edit`)}
+              >
+                {record.status === 'DRAFT' ? t('common.edit') : 'Открыть'}
+              </Button>
+              {record.status === 'DRAFT' && (
+                <Button size="small" type="primary" icon={<CheckCircleOutlined />} onClick={() => handleSign(record.id)}>
+                  {t('reports.sign')}
+                </Button>
+              )}
+              {(record.status === 'SIGNED' || record.status === 'ISSUED') && user?.id === record.radiologist_id && (
+                <Button size="small" icon={<EditOutlined />} onClick={() => handleNewVersion(record.id)}>
+                  Новая версия
+                </Button>
+              )}
+              {record.status === 'SIGNED' && (
+                <Button size="small" type="primary" icon={<SendOutlined />} onClick={() => handleIssue(record.id)}>
+                  {t('reports.issue')}
+                </Button>
+              )}
+              {record.status === 'ISSUED' && (
+                <Button size="small" icon={<InfoCircleOutlined />} onClick={() => handleSecondOpinion(record.id)}>
+                  {t('reports.secondOpinion')}
+                </Button>
+              )}
+            </>
           )}
           <Tooltip title="Скачать PDF">
             <Button size="small" icon={<FileTextOutlined />} href={`/api/reports/${record.id}/pdf`} target="_blank" />
@@ -206,9 +221,11 @@ export const ReportsPage: React.FC = () => {
         </Col>
         <Col>
           <Space>
-            <Button type="primary" icon={<PlusOutlined />} onClick={() => navigate('/reports/new')}>
-              {t('reports.create')}
-            </Button>
+            {!isAdmin && (
+              <Button type="primary" icon={<PlusOutlined />} onClick={() => navigate('/reports/new')}>
+                {t('reports.create')}
+              </Button>
+            )}
             <Button icon={<ReloadOutlined />} onClick={fetchReports} loading={loading}>
               {t('common.refresh')}
             </Button>

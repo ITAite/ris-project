@@ -9,6 +9,7 @@ import {
   SaveOutlined, SendOutlined,
 } from '@ant-design/icons';
 import { ordersApi, refsApi, reportsApi } from '../api/client';
+import { useAuthStore } from '../stores/authStore';
 
 const { Title, Text } = Typography;
 const { TextArea } = Input;
@@ -44,9 +45,11 @@ export const ReportEditPage: React.FC = () => {
   const [saving, setSaving] = useState(false);
   const [signing, setSigning] = useState(false);
   const [issuing, setIssuing] = useState(false);
+  const { user } = useAuthStore();
+  const isAdmin = user?.role === 'ADMIN';
 
   const currentOrderId = Form.useWatch('order_id', form);
-  const readonly = !!report && report.status !== 'DRAFT';
+  const readonly = !!report && (report.status !== 'DRAFT' || isAdmin);
   const currentTemplate = useMemo(
     () => templates.find((tpl: any) => tpl.id === selectedTemplateId),
     [templates, selectedTemplateId],
@@ -107,6 +110,12 @@ export const ReportEditPage: React.FC = () => {
   const loadInitial = async () => {
     setLoading(true);
     try {
+      if (!reportId && isAdmin) {
+        message.info('Администратор может только просматривать заключения');
+        navigate('/reports', { replace: true });
+        return;
+      }
+
       const icdRes = await refsApi.icd10({ limit: 100 });
       setIcd10(icdRes.data || []);
 
@@ -133,7 +142,7 @@ export const ReportEditPage: React.FC = () => {
 
   useEffect(() => {
     loadInitial();
-  }, [reportId]);
+  }, [reportId, isAdmin]);
 
   const reportPayload = () => {
     const values = form.getFieldsValue(true);
@@ -371,35 +380,43 @@ export const ReportEditPage: React.FC = () => {
             >
               Снимки
             </Button>
-            <Button
-              icon={<SaveOutlined />}
-              onClick={() => saveDraft()}
-              loading={saving}
-              disabled={readonly}
-            >
-              Сохранить
-            </Button>
-            <Button
-              type="primary"
-              icon={<CheckCircleOutlined />}
-              onClick={signReport}
-              loading={signing}
-              disabled={readonly}
-            >
-              Подписать
-            </Button>
-            {report?.status === 'SIGNED' && (
-              <Button icon={<SendOutlined />} onClick={issueReport} loading={issuing}>
-                Выдать
-              </Button>
+            {!isAdmin && (
+              <>
+                <Button
+                  icon={<SaveOutlined />}
+                  onClick={() => saveDraft()}
+                  loading={saving}
+                  disabled={readonly}
+                >
+                  Сохранить
+                </Button>
+                <Button
+                  type="primary"
+                  icon={<CheckCircleOutlined />}
+                  onClick={signReport}
+                  loading={signing}
+                  disabled={readonly}
+                >
+                  Подписать
+                </Button>
+                {report?.status === 'SIGNED' && (
+                  <Button icon={<SendOutlined />} onClick={issueReport} loading={issuing}>
+                    Выдать
+                  </Button>
+                )}
+              </>
             )}
           </Space>
         </div>
 
         {readonly && (
           <Alert
-            message="Документ подписан"
-            description="Поля заключения доступны только для чтения. Для изменения создайте новую версию из списка заключений."
+            message={isAdmin ? 'Режим просмотра' : 'Документ подписан'}
+            description={
+              isAdmin
+                ? 'Администратор может просматривать заключение без возможности правки, подписи или выдачи.'
+                : 'Поля заключения доступны только для чтения. Для изменения создайте новую версию из списка заключений.'
+            }
             type="warning"
             showIcon
             style={{ marginBottom: 12 }}
