@@ -191,7 +191,7 @@ async def new_report_version(
         raise HTTPException(status_code=404, detail="Заключение не найдено")
     if report.status not in ("SIGNED", "ISSUED"):
         raise HTTPException(status_code=403, detail="Новая версия может быть создана только из подписанного или выданного заключения")
-    if current_user.role != "ADMIN" and current_user.id != report.radiologist_id:
+    if current_user.id != report.radiologist_id:
         raise HTTPException(status_code=403, detail="Создать новую версию может только автор заключения")
 
     next_version = str(int(report.version) + 1)
@@ -269,7 +269,7 @@ async def update_report(
         raise HTTPException(status_code=404, detail="Заключение не найдено")
     if report.status != "DRAFT":
         raise HTTPException(status_code=403, detail="Редактирование подписанного документа запрещено")
-    if current_user.role != "ADMIN" and current_user.id != report.radiologist_id:
+    if current_user.id != report.radiologist_id:
         raise HTTPException(status_code=403, detail="Редактировать может только автор заключения")
 
     update_data = data.model_dump(exclude_unset=True)
@@ -323,7 +323,7 @@ async def sign_report(
         raise HTTPException(status_code=404, detail="Заключение не найдено")
     if report.status != "DRAFT":
         raise HTTPException(status_code=403, detail="Документ уже подписан")
-    if current_user.role != "ADMIN" and current_user.id != report.radiologist_id:
+    if current_user.id != report.radiologist_id:
         raise HTTPException(status_code=403, detail="Подписать может только автор заключения")
 
     # Generate content hash (ЭЦП-ready: врач + timestamp + SHA-256)
@@ -483,6 +483,8 @@ async def create_second_opinion(
 
     Инициирует заведующий. Оригинальный Report не перезаписывается.
     """
+    if current_user.role == "ADMIN":
+        raise HTTPException(status_code=403, detail="Администратор не может создавать вторые мнения")
     original_result = await db.execute(select(Report).where(Report.id == report_id))
     original = original_result.scalar_one_or_none()
     if not original:

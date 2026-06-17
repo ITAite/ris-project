@@ -4,12 +4,15 @@ import { ArrowLeftOutlined, FileTextOutlined } from '@ant-design/icons';
 import { useNavigate, useParams } from 'react-router-dom';
 import { ordersApi } from '../api/client';
 import { DicomViewer } from '../components/dicom/DicomViewer';
+import { useAuthStore } from '../stores/authStore';
 
 const { Title, Text } = Typography;
 
 export const DicomViewerPage: React.FC = () => {
   const { orderId } = useParams();
   const navigate = useNavigate();
+  const { user } = useAuthStore();
+  const isAdmin = user?.role === 'ADMIN';
   const [orderInfo, setOrderInfo] = useState<any>(null);
 
   useEffect(() => {
@@ -47,7 +50,7 @@ export const DicomViewerPage: React.FC = () => {
             </Text>
           </div>
         </Space>
-        {orderId && (
+        {orderId && !isAdmin && (
           <Button
             type="primary"
             icon={<FileTextOutlined />}

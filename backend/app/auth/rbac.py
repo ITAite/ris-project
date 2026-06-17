@@ -27,7 +27,7 @@ def require_roles(allowed_roles: list[str]):
 # Predefined role dependencies
 registrar_only = require_roles([Role.REGISTRAR.value, Role.ADMIN.value])
 technologist_only = require_roles([Role.TECHNOLOGIST.value, Role.ADMIN.value])
-radiologist_only = require_roles([Role.RADIOLOGIST.value, Role.HEAD.value, Role.ADMIN.value])
+radiologist_only = require_roles([Role.RADIOLOGIST.value, Role.HEAD.value])
 head_only = require_roles([Role.HEAD.value, Role.ADMIN.value])
 referrer_only = require_roles([Role.REFERRER.value, Role.ADMIN.value])
 admin_only = require_roles([Role.ADMIN.value])
