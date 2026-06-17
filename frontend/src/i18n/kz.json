@@ -67,7 +67,8 @@
     "clinicalNotes": "Клиникалық мәліметтер",
     "print": "Басып шығару",
     "cancel": "Болдыру",
-    "cancelReason": "Болдыру себебі"
+    "cancelReason": "Болдыру себебі",
+    "status": "Мәртебе"
   },
   "schedule": {
     "title": "Кесте",
