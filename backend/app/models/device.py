@@ -1,8 +1,9 @@
 import uuid
-from datetime import datetime, time
+from datetime import time
 from sqlalchemy import Column, String, Integer, DateTime, Time, Text, ForeignKey
 from sqlalchemy.dialects.postgresql import UUID, ARRAY
 from app.core.database import Base
+from app.core.utils import utc_now
 
 
 class Device(Base):
@@ -20,4 +21,4 @@ class Device(Base):
     working_days = Column(ARRAY(Integer), default=list)
     status = Column(String(20), default="ACTIVE")
     notes = Column(Text)
-    created_at = Column(DateTime(timezone=True), default=datetime.utcnow)
+    created_at = Column(DateTime(timezone=True), default=utc_now)

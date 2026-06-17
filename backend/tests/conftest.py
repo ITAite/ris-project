@@ -6,6 +6,7 @@ function-scoped transaction rollback for fast, isolated tests.
 """
 import asyncio
 import os
+import re
 import pytest
 import pytest_asyncio
 from httpx import AsyncClient, ASGITransport
@@ -24,6 +25,39 @@ TEST_DATABASE_URL = os.environ.get(
     "TEST_DATABASE_URL",
     "postgresql+asyncpg://ris:ris@localhost:5432/ris_test"
 )
+
+
+def _get_default_database_url(url: str) -> str:
+    """Return URL pointing to the default 'postgres' maintenance database."""
+    return re.sub(r"/[^/]+$", "/postgres", url)
+
+
+def _to_asyncpg_dsn(sqlalchemy_url: str) -> str:
+    """Convert SQLAlchemy asyncpg URL to a DSN asyncpg.connect() accepts."""
+    return sqlalchemy_url.replace("postgresql+asyncpg://", "postgresql://", 1)
+
+
+async def _ensure_test_database_exists():
+    """Create the test database if it does not exist yet."""
+    import asyncpg
+    from asyncpg.exceptions import InvalidCatalogNameError
+
+    dsn = _to_asyncpg_dsn(TEST_DATABASE_URL)
+    try:
+        conn = await asyncpg.connect(dsn)
+        await conn.close()
+        return
+    except InvalidCatalogNameError:
+        pass
+
+    db_name = dsn.rsplit("/", 1)[-1]
+    default_url = _to_asyncpg_dsn(_get_default_database_url(TEST_DATABASE_URL))
+    conn = await asyncpg.connect(default_url)
+    try:
+        await conn.execute(f'CREATE DATABASE "{db_name}"')
+    finally:
+        await conn.close()
+
 
 test_engine = create_async_engine(TEST_DATABASE_URL, echo=False, poolclass=NullPool)
 TestSessionLocal = async_sessionmaker(
@@ -44,7 +78,8 @@ def event_loop():
 
 @pytest_asyncio.fixture(scope="session", autouse=True)
 async def setup_database():
-    """Create all tables once per test session."""
+    """Create the test database (if needed) and all tables once per session."""
+    await _ensure_test_database_exists()
     async with test_engine.begin() as conn:
         await conn.run_sync(Base.metadata.create_all)
     yield

@@ -1,5 +1,4 @@
 from uuid import UUID
-from datetime import datetime
 import hashlib
 from fastapi import APIRouter, HTTPException, Depends, Query
 from fastapi.responses import Response
@@ -17,6 +16,7 @@ from app.services.audit import json_safe
 from app.services.status_machine import validate_status_transition
 from app.services.pdf import generate_report_pdf
 from app.services.ws_manager import ws_manager
+from app.core.utils import utc_now
 
 router = APIRouter(prefix="/reports", tags=["Reports"])
 
@@ -156,7 +156,7 @@ async def create_report(
             "status": report.status,
             "version": report.version,
         }),
-        timestamp=datetime.utcnow(),
+        timestamp=utc_now(),
     )
     db.add(audit)
     await db.flush()
@@ -233,7 +233,7 @@ async def new_report_version(
             "status": new_report.status,
             "version": new_report.version,
         }),
-        timestamp=datetime.utcnow(),
+        timestamp=utc_now(),
     )
     db.add(audit)
     await db.flush()
@@ -288,7 +288,7 @@ async def update_report(
         user_id=current_user.id,
         before_json=before,
         after_json=after,
-        timestamp=datetime.utcnow(),
+        timestamp=utc_now(),
     )
     db.add(audit)
     await db.flush()
@@ -327,11 +327,11 @@ async def sign_report(
         raise HTTPException(status_code=403, detail="Подписать может только автор заключения")
 
     # Generate content hash (ЭЦП-ready: врач + timestamp + SHA-256)
-    content = f"{report.conclusion_text or ''}|{report.description_text or ''}|{datetime.utcnow().isoformat()}|{current_user.id}"
+    content = f"{report.conclusion_text or ''}|{report.description_text or ''}|{utc_now().isoformat()}|{current_user.id}"
     content_hash = hashlib.sha256(content.encode()).hexdigest()
 
     report.status = "SIGNED"
-    report.signed_at = datetime.utcnow()
+    report.signed_at = utc_now()
     report.content_hash = content_hash
 
     # Update order status
@@ -352,7 +352,7 @@ async def sign_report(
             "content_hash": report.content_hash,
             "version": report.version,
         }),
-        timestamp=datetime.utcnow(),
+        timestamp=utc_now(),
     )
     db.add(audit)
     await db.flush()
@@ -393,7 +393,7 @@ async def issue_report(
         raise HTTPException(status_code=403, detail="Документ должен быть подписан перед выдачей")
 
     report.status = "ISSUED"
-    report.issued_at = datetime.utcnow()
+    report.issued_at = utc_now()
 
     # Update order status
     order_result = await db.execute(select(Order).where(Order.id == report.order_id))
@@ -421,7 +421,7 @@ async def issue_report(
             "version": report.version,
             "order_id": order.id if order else None,
         }),
-        timestamp=datetime.utcnow(),
+        timestamp=utc_now(),
     )
     db.add(issue_audit)
 
@@ -437,7 +437,7 @@ async def issue_report(
                 "referring_physician_id": order.referring_physician_id,
                 "accession_number": order.accession_number,
             }),
-            timestamp=datetime.utcnow(),
+            timestamp=utc_now(),
         )
         db.add(cito_log)
         await ws_manager.broadcast("cito", {
@@ -518,7 +518,7 @@ async def create_second_opinion(
             "status": new_report.status,
             "version": new_report.version,
         }),
-        timestamp=datetime.utcnow(),
+        timestamp=utc_now(),
     )
     db.add(audit)
     await db.flush()

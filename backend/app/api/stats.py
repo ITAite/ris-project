@@ -1,4 +1,4 @@
-from datetime import datetime, date, timedelta
+from datetime import date, timedelta
 from fastapi import APIRouter, Depends, Query
 from fastapi.responses import StreamingResponse
 from sqlalchemy import select, func, and_
@@ -14,6 +14,7 @@ from app.models.device import Device
 from app.models.user import User
 from app.models.study import Study
 from app.models.appointment import Appointment
+from app.core.utils import utc_now
 
 router = APIRouter(prefix="/stats", tags=["Statistics"])
 
@@ -24,7 +25,7 @@ async def dashboard(
     db: AsyncSession = Depends(get_db),
     current_user: UserMe = Depends(any_authenticated),
 ):
-    now = datetime.utcnow()
+    now = utc_now()
     if period == "today":
         start_date = now.date()
     elif period == "week":

@@ -11,6 +11,7 @@ from app.models.patient import Patient
 from app.models.order import Order
 from app.models.audit_log import AuditLog
 from app.services.audit import json_safe
+from app.core.utils import utc_now
 
 router = APIRouter(prefix="/patients", tags=["Patients"])
 
@@ -206,7 +207,7 @@ async def create_patient(
             "email": patient.email,
             "benefit_category": patient.benefit_category,
         }),
-        timestamp=datetime.utcnow(),
+        timestamp=utc_now(),
     )
     db.add(audit)
     await db.flush()
@@ -242,7 +243,7 @@ async def update_patient(
         user_id=current_user.id,
         before_json=before,
         after_json=after,
-        timestamp=datetime.utcnow(),
+        timestamp=utc_now(),
     )
     db.add(audit)
     await db.flush()

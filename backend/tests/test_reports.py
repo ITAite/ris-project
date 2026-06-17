@@ -302,7 +302,7 @@ class TestReportNewVersion:
         from app.models.patient import Patient
         from app.models.service import Service
         from app.auth.password import hash_password
-        from datetime import date, datetime
+        from datetime import date, datetime, timezone
 
         svc = Service(
             code_gombp=f"B{suffix}",
@@ -349,9 +349,9 @@ class TestReportNewVersion:
             diagnosis_icd_codes=["C34.1"],
             status="ISSUED",
             version="1",
-            signed_at=datetime.utcnow(),
+            signed_at=datetime.now(timezone.utc),
             content_hash="original-hash",
-            issued_at=datetime.utcnow(),
+            issued_at=datetime.now(timezone.utc),
         )
         test_db.add(report)
         await test_db.flush()
@@ -462,7 +462,7 @@ class TestCITO:
         from app.models.service import Service
         from app.models.audit_log import AuditLog
         from app.auth.password import hash_password
-        from datetime import date, datetime
+        from datetime import date, datetime, timezone
         from sqlalchemy import select
 
         svc = Service(
@@ -509,7 +509,7 @@ class TestCITO:
             critical_finding=True,
             status="SIGNED",
             version="1",
-            signed_at=datetime.utcnow(),
+            signed_at=datetime.now(timezone.utc),
             content_hash="cito-hash",
         )
         test_db.add(report)
@@ -551,7 +551,7 @@ class TestCITO:
         from app.models.service import Service
         from app.models.audit_log import AuditLog
         from app.auth.password import hash_password
-        from datetime import date, datetime
+        from datetime import date, datetime, timezone
         from sqlalchemy import select
 
         svc = Service(
@@ -598,7 +598,7 @@ class TestCITO:
             critical_finding=False,
             status="SIGNED",
             version="1",
-            signed_at=datetime.utcnow(),
+            signed_at=datetime.now(timezone.utc),
             content_hash="normal-hash",
         )
         test_db.add(report)

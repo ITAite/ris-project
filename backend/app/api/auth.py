@@ -1,13 +1,13 @@
 from fastapi import APIRouter, HTTPException, status, Depends
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
-from datetime import datetime
 from app.core.database import get_db
 from app.auth.password import verify_password
 from app.auth.jwt import create_access_token, get_current_user
 from app.schemas.auth import LoginRequest, TokenResponse, UserMe
 from app.models.user import User
 from app.models.audit_log import AuditLog
+from app.core.utils import utc_now
 
 router = APIRouter(prefix="/auth", tags=["Authentication"])
 
@@ -38,7 +38,7 @@ async def login(request: LoginRequest, db: AsyncSession = Depends(get_db)):
         action="LOGIN",
         user_id=user.id,
         after_json={"login": user.login, "role": user.role},
-        timestamp=datetime.utcnow(),
+        timestamp=utc_now(),
     )
     db.add(audit)
     await db.flush()
@@ -74,7 +74,7 @@ async def logout(
         action="LOGOUT",
         user_id=current_user.id,
         after_json={"login": current_user.login},
-        timestamp=datetime.utcnow(),
+        timestamp=utc_now(),
     )
     db.add(audit)
     await db.flush()

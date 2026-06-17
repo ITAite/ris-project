@@ -1,4 +1,4 @@
-from datetime import datetime, timedelta
+from datetime import timedelta
 from fastapi import APIRouter, Depends
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -7,6 +7,7 @@ from app.auth.jwt import get_current_user
 from app.schemas.auth import UserMe
 from app.models.audit_log import AuditLog
 from app.models.order import Order
+from app.core.utils import utc_now
 
 router = APIRouter(prefix="/notifications", tags=["Notifications"])
 
@@ -17,7 +18,7 @@ async def get_cito_notifications(
     current_user: UserMe = Depends(get_current_user),
 ):
     """Временная замена WebSocket: список CITO-уведомлений за 7 дней."""
-    seven_days_ago = datetime.utcnow() - timedelta(days=7)
+    seven_days_ago = utc_now() - timedelta(days=7)
 
     query = (
         select(AuditLog)

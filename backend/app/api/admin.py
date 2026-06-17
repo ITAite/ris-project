@@ -1,5 +1,4 @@
 from uuid import UUID
-from datetime import datetime
 from fastapi import APIRouter, HTTPException, Depends, Query
 from pydantic import BaseModel, Field
 from sqlalchemy import select, func
@@ -13,6 +12,7 @@ from app.schemas.user import UserCreate, UserResponse, UserUpdate
 from app.models.user import User
 from app.models.audit_log import AuditLog
 from app.services.audit import json_safe
+from app.core.utils import utc_now
 
 
 class PasswordResetRequest(BaseModel):
@@ -99,7 +99,7 @@ async def create_user(
         action="CREATE",
         user_id=current_user.id,
         after_json=json_safe(_user_audit_after_json(user)),
-        timestamp=datetime.utcnow(),
+        timestamp=utc_now(),
     )
     db.add(audit)
     await db.flush()
@@ -135,7 +135,7 @@ async def update_user(
         user_id=current_user.id,
         before_json=before,
         after_json=after,
-        timestamp=datetime.utcnow(),
+        timestamp=utc_now(),
     )
     db.add(audit)
     await db.flush()
@@ -201,7 +201,7 @@ async def reset_password(
         action="PASSWORD_RESET",
         user_id=current_user.id,
         after_json=json_safe({"login": user.login}),
-        timestamp=datetime.utcnow(),
+        timestamp=utc_now(),
     )
     db.add(audit)
     await db.flush()
@@ -233,7 +233,7 @@ async def change_password(
         action="PASSWORD_CHANGE",
         user_id=current_user.id,
         after_json=json_safe({"login": user.login}),
-        timestamp=datetime.utcnow(),
+        timestamp=utc_now(),
     )
     db.add(audit)
     await db.flush()

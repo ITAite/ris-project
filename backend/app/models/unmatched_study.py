@@ -2,10 +2,10 @@
 Модель для несопоставленных исследований (orthanc studies без заказа в RIS).
 """
 import uuid
-from datetime import datetime
 from sqlalchemy import Column, String, DateTime, Text, JSON
 from sqlalchemy.dialects.postgresql import UUID
 from app.core.database import Base
+from app.core.utils import utc_now
 
 
 class UnmatchedStudy(Base):
@@ -22,4 +22,4 @@ class UnmatchedStudy(Base):
     raw_payload = Column(JSON)  # Полный payload от Orthanc webhook
     resolved = Column(String(1), default="N")  # N=не решено, Y=решено (связано вручную)
     resolved_order_id = Column(UUID(as_uuid=True), nullable=True)
-    created_at = Column(DateTime(timezone=True), default=datetime.utcnow)
+    created_at = Column(DateTime(timezone=True), default=utc_now)

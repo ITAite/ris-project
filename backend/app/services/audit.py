@@ -13,6 +13,7 @@ from sqlalchemy import event, inspect
 from sqlalchemy.ext.asyncio import AsyncSession
 from app.core.database import Base
 from app.models.audit_log import AuditLog
+from app.core.utils import utc_now
 
 logger = logging.getLogger(__name__)
 
@@ -128,7 +129,7 @@ def register_audit_listeners(engine, session_factory):
                         user_id=user_id,
                         before_json=None,
                         after_json=_model_to_dict(instance),
-                        timestamp=datetime.utcnow(),
+                        timestamp=utc_now(),
                     )
                     session.add(audit)
 
@@ -155,7 +156,7 @@ def register_audit_listeners(engine, session_factory):
                             user_id=user_id,
                             before_json=before,
                             after_json=after,
-                            timestamp=datetime.utcnow(),
+                            timestamp=utc_now(),
                         )
                         session.add(audit)
 
