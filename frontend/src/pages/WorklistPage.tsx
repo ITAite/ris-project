@@ -31,7 +31,20 @@ export const WorklistPage: React.FC = () => {
   const navigate = useNavigate();
   const { t } = useTranslation();
   const { user } = useAuthStore();
-  const isAdmin = user?.role === 'ADMIN';
+  const canMarkArrived = ['REGISTRAR', 'TECHNOLOGIST', 'ADMIN'].includes(user?.role || '');
+  const canRunStudy = ['TECHNOLOGIST', 'ADMIN'].includes(user?.role || '');
+  const canResolveUnmatched = ['TECHNOLOGIST', 'ADMIN'].includes(user?.role || '');
+  const canWriteReport = ['RADIOLOGIST', 'HEAD'].includes(user?.role || '');
+  const roleStatusOptions: Record<string, string[]> = {
+    REGISTRAR: ['SCHEDULED', 'ARRIVED'],
+    TECHNOLOGIST: ['SCHEDULED', 'ARRIVED', 'IN_PROGRESS', 'ACQUIRED'],
+    RADIOLOGIST: ['TO_REPORT', 'REPORTING'],
+    HEAD: ['TO_REPORT', 'REPORTING', 'SIGNED'],
+    REFERRER: ['SIGNED', 'ISSUED'],
+    ADMIN: Object.keys(STATUS_MAP),
+  };
+  const statusOptions = (roleStatusOptions[user?.role || ''] || Object.keys(STATUS_MAP))
+    .map((key) => ({ value: key, label: STATUS_MAP[key]?.label || key }));
   const [orders, setOrders] = useState<any[]>([]);
   const [devices, setDevices] = useState<any[]>([]);
   const [loading, setLoading] = useState(false);
@@ -73,6 +86,10 @@ export const WorklistPage: React.FC = () => {
   };
 
   const fetchUnmatched = async () => {
+    if (!canResolveUnmatched) {
+      setUnmatched([]);
+      return;
+    }
     setUnmatchedLoading(true);
     try {
       const response = await worklistApi.unmatched();
@@ -198,16 +215,16 @@ export const WorklistPage: React.FC = () => {
       width: 200,
       render: (_: any, record: any) => {
         const actions = [];
-        if (record.status === 'SCHEDULED') {
+        if (record.status === 'SCHEDULED' && canMarkArrived) {
           actions.push(<Button key="arr" size="small" type="primary" onClick={() => handleAction(record.id, 'arrived')}>{t('worklist.arrived')}</Button>);
         }
-        if (record.status === 'ARRIVED') {
+        if (record.status === 'ARRIVED' && canRunStudy) {
           actions.push(<Button key="prog" size="small" type="primary" onClick={() => handleAction(record.id, 'in-progress')}>{t('worklist.inProgress')}</Button>);
         }
-        if (record.status === 'ACQUIRED') {
+        if (record.status === 'ACQUIRED' && canRunStudy) {
           actions.push(<Button key="qc" size="small" type="primary" icon={<CheckCircleOutlined />} onClick={() => handleAction(record.id, 'qc')}>QC</Button>);
         }
-        if (record.status === 'TO_REPORT' && !isAdmin) {
+        if (record.status === 'TO_REPORT' && canWriteReport) {
           actions.push(<Button key="report" size="small" type="primary" icon={<FileAddOutlined />} onClick={() => navigate(`/reports/new?order_id=${record.id}`)}>Написать заключение</Button>);
         }
         if (['ACQUIRED', 'TO_REPORT', 'REPORTING', 'SIGNED', 'ISSUED'].includes(record.status)) {
@@ -280,7 +297,7 @@ export const WorklistPage: React.FC = () => {
             options={devices.map((d: any) => ({ value: d.id, label: d.name }))} />
           <Select placeholder={t('common.filter')} allowClear style={{ width: 150 }}
             value={selectedStatus} onChange={setSelectedStatus}
-            options={Object.entries(STATUS_MAP).map(([key, val]) => ({ value: key, label: val.label }))} />
+            options={statusOptions} />
           <Button icon={<ReloadOutlined />} onClick={() => { fetchWorklist(); fetchUnmatched(); }} loading={loading} />
         </Space>
       </div>
@@ -296,7 +313,7 @@ export const WorklistPage: React.FC = () => {
             </Spin>
           ),
         },
-        {
+        ...(canResolveUnmatched ? [{
           key: 'unmatched',
           label: <span><WarningOutlined /> Несопоставленные <Badge count={unmatched.length} style={{ backgroundColor: 'var(--c-warn)' }} /></span>,
           children: (
@@ -304,7 +321,7 @@ export const WorklistPage: React.FC = () => {
               <Table dataSource={unmatched} columns={unmatchedColumns} rowKey="id" size="small" pagination={false} />
             </Spin>
           ),
-        },
+        }] : []),
       ]} />
 
       <Modal title={t('worklist.qc')} open={qcModal.open}

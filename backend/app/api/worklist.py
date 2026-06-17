@@ -5,7 +5,7 @@ from sqlalchemy import select, func
 from sqlalchemy.ext.asyncio import AsyncSession
 from pydantic import BaseModel
 from app.core.database import get_db
-from app.auth.rbac import technologist_only, any_authenticated, admin_only, require_roles, Role
+from app.auth.rbac import technologist_only, any_authenticated, require_roles, Role
 from app.schemas.auth import UserMe
 from app.schemas.order import OrderResponse
 from app.models.order import Order, OrderStatus
@@ -16,12 +16,88 @@ from app.models.audit_log import AuditLog
 from app.services.orthanc_sync import sync_orthanc_studies
 from app.services.ws_manager import ws_manager
 from app.core.utils import utc_now
+from app.services.audit import json_safe
+from app.services.status_machine import validate_status_transition, InvalidStatusTransition
 
 router = APIRouter(prefix="/worklist", tags=["Worklist"])
 
 
 class ResolveRequest(BaseModel):
     order_id: UUID
+
+
+WORKLIST_DEFAULT_STATUSES = {
+    Role.REGISTRAR.value: {OrderStatus.SCHEDULED, OrderStatus.ARRIVED},
+    Role.TECHNOLOGIST.value: {OrderStatus.SCHEDULED, OrderStatus.ARRIVED, OrderStatus.IN_PROGRESS, OrderStatus.ACQUIRED},
+    Role.RADIOLOGIST.value: {OrderStatus.TO_REPORT, OrderStatus.REPORTING},
+    Role.HEAD.value: {OrderStatus.TO_REPORT, OrderStatus.REPORTING, OrderStatus.SIGNED},
+    Role.REFERRER.value: {OrderStatus.SIGNED, OrderStatus.ISSUED},
+}
+
+
+def _order_response(order: Order) -> OrderResponse:
+    return OrderResponse(
+        id=order.id,
+        accession_number=order.accession_number,
+        patient_id=order.patient_id,
+        patient_name=order.patient.last_name + " " + order.patient.first_name if order.patient else None,
+        service_id=order.service_id,
+        service_name=order.service.name_ru if order.service else None,
+        modality=order.modality,
+        body_part=order.body_part,
+        priority=order.priority,
+        financing_type=order.financing_type,
+        referring_physician_id=order.referring_physician_id,
+        referring_physician_name=order.referring_physician_name,
+        diagnosis_icd_id=order.diagnosis_icd_id,
+        diagnosis_icd_name=order.diagnosis_icd.name_ru if order.diagnosis_icd else None,
+        clinical_notes=order.clinical_notes,
+        contrast_agent=order.contrast_agent,
+        status=order.status,
+        cancelled_reason=order.cancelled_reason,
+        created_at=order.created_at,
+        created_by=order.created_by,
+    )
+
+
+def _parse_order_status(status: str) -> OrderStatus:
+    try:
+        return OrderStatus(status)
+    except ValueError as exc:
+        raise HTTPException(status_code=422, detail="Неизвестный статус направления") from exc
+
+
+async def _transition_order(
+    db: AsyncSession,
+    order: Order,
+    target_status: OrderStatus,
+    current_user: UserMe,
+    action: str,
+) -> None:
+    before_status = _parse_order_status(order.status)
+    try:
+        validate_status_transition(before_status, target_status)
+    except InvalidStatusTransition as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+
+    order.status = target_status
+    audit = AuditLog(
+        entity_type="Order",
+        entity_id=order.id,
+        action=action,
+        user_id=current_user.id,
+        before_json=json_safe({"status": before_status.value}),
+        after_json=json_safe({"status": target_status.value}),
+        timestamp=utc_now(),
+    )
+    db.add(audit)
+    await db.flush()
+    await ws_manager.broadcast("worklist", {
+        "type": "status_changed",
+        "order_id": str(order.id),
+        "accession_number": order.accession_number,
+        "status": target_status.value,
+    })
 
 
 @router.get("", response_model=list[OrderResponse])
@@ -37,7 +113,13 @@ async def get_worklist(
     query = select(Order).order_by(Order.created_at.desc())
 
     if status:
-        query = query.where(Order.status == status)
+        query = query.where(Order.status == _parse_order_status(status))
+    elif current_user.role != Role.ADMIN.value:
+        allowed_statuses = WORKLIST_DEFAULT_STATUSES.get(current_user.role)
+        if allowed_statuses:
+            query = query.where(Order.status.in_(allowed_statuses))
+        else:
+            return []
 
     if device_id:
         query = query.join(Appointment, Order.id == Appointment.order_id).where(
@@ -53,38 +135,13 @@ async def get_worklist(
     result = await db.execute(query)
     orders = result.scalars().all()
 
-    response = []
-    for order in orders:
-        response.append(OrderResponse(
-            id=order.id,
-            accession_number=order.accession_number,
-            patient_id=order.patient_id,
-            patient_name=order.patient.last_name + " " + order.patient.first_name if order.patient else None,
-            service_id=order.service_id,
-            service_name=order.service.name_ru if order.service else None,
-            modality=order.modality,
-            body_part=order.body_part,
-            priority=order.priority,
-            financing_type=order.financing_type,
-            referring_physician_id=order.referring_physician_id,
-            referring_physician_name=order.referring_physician_name,
-            diagnosis_icd_id=order.diagnosis_icd_id,
-            diagnosis_icd_name=order.diagnosis_icd.name_ru if order.diagnosis_icd else None,
-            clinical_notes=order.clinical_notes,
-            contrast_agent=order.contrast_agent,
-            status=order.status,
-            cancelled_reason=order.cancelled_reason,
-            created_at=order.created_at,
-            created_by=order.created_by,
-        ))
-
-    return response
+    return [_order_response(order) for order in orders]
 
 
 @router.get("/unmatched")
 async def get_unmatched_studies(
     db: AsyncSession = Depends(get_db),
-    current_user: UserMe = Depends(any_authenticated),
+    current_user: UserMe = Depends(require_roles([Role.TECHNOLOGIST.value, Role.ADMIN.value])),
 ):
     """Несопоставленные студии — очередь для ручного сопоставления (ТЗ F4.5)."""
     await sync_orthanc_studies(db)
@@ -117,7 +174,7 @@ async def resolve_unmatched_study(
     unmatched_id: UUID,
     data: ResolveRequest,
     db: AsyncSession = Depends(get_db),
-    current_user: UserMe = Depends(admin_only),
+    current_user: UserMe = Depends(require_roles([Role.TECHNOLOGIST.value, Role.ADMIN.value])),
 ):
     """Привязать несопоставленную студию к заказу вручную (ТЗ F4.5)."""
     result = await db.execute(
@@ -212,17 +269,7 @@ async def mark_arrived(
     if not order:
         raise HTTPException(status_code=404, detail="Направление не найдено")
 
-    if order.status not in [OrderStatus.SCHEDULED, OrderStatus.NEW]:
-        raise HTTPException(status_code=400, detail="Неверный статус для отметки прибытия")
-
-    order.status = OrderStatus.ARRIVED
-    await db.flush()
-    await ws_manager.broadcast("worklist", {
-        "type": "status_changed",
-        "order_id": str(order.id),
-        "accession_number": order.accession_number,
-        "status": order.status.value,
-    })
+    await _transition_order(db, order, OrderStatus.ARRIVED, current_user, "ARRIVED")
     return {"status": OrderStatus.ARRIVED.value, "timestamp": utc_now().isoformat()}
 
 
@@ -237,17 +284,7 @@ async def mark_in_progress(
     if not order:
         raise HTTPException(status_code=404, detail="Направление не найдено")
 
-    if order.status not in [OrderStatus.ARRIVED, OrderStatus.SCHEDULED]:
-        raise HTTPException(status_code=400, detail="Неверный статус для начала исследования")
-
-    order.status = OrderStatus.IN_PROGRESS
-    await db.flush()
-    await ws_manager.broadcast("worklist", {
-        "type": "status_changed",
-        "order_id": str(order.id),
-        "accession_number": order.accession_number,
-        "status": order.status.value,
-    })
+    await _transition_order(db, order, OrderStatus.IN_PROGRESS, current_user, "IN_PROGRESS")
     return {"status": OrderStatus.IN_PROGRESS.value, "timestamp": utc_now().isoformat()}
 
 
