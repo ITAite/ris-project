@@ -5,7 +5,7 @@ from sqlalchemy import select, func
 from sqlalchemy.ext.asyncio import AsyncSession
 from pydantic import BaseModel
 from app.core.database import get_db
-from app.auth.rbac import technologist_only, any_authenticated, admin_only
+from app.auth.rbac import technologist_only, any_authenticated, admin_only, require_roles, Role
 from app.schemas.auth import UserMe
 from app.schemas.order import OrderResponse
 from app.models.order import Order, OrderStatus
@@ -205,7 +205,7 @@ async def resolve_unmatched_study(
 async def mark_arrived(
     order_id: UUID,
     db: AsyncSession = Depends(get_db),
-    current_user: UserMe = Depends(technologist_only),
+    current_user: UserMe = Depends(require_roles([Role.TECHNOLOGIST.value, Role.REGISTRAR.value, Role.ADMIN.value])),
 ):
     result = await db.execute(select(Order).where(Order.id == order_id))
     order = result.scalar_one_or_none()
